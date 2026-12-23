@@ -20,5 +20,11 @@
     "forbidden": "You do not have permission to do this.",
     "unknown": "The request could not be completed. Try again, and if it keeps failing send us the number {{requestId}}.",
     "demo_disabled": "This is switched off in the public demo."
+  },
+  "theme": {
+    "label": "Colours",
+    "system": "Same as device",
+    "light": "Light",
+    "dark": "Dark"
   }
 }

@@ -6,6 +6,7 @@ import { useSession, useSignOut } from "@/lib/session";
 import { Button, buttonClass } from "./Button";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Notice } from "./Notice";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 function AccountLinks() {
   const { t } = useTranslation("auth");
@@ -53,6 +54,7 @@ export function PublicLayout() {
         <div className="flex flex-wrap items-center justify-end">
           {!isPayerPage && <AccountLinks />}
           <LanguageSwitch />
+          <ThemeSwitch />
         </div>
       </header>
       <main id="content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-16 outline-none">

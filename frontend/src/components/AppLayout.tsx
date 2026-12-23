@@ -30,6 +30,7 @@ import { LanguageSwitch } from "./LanguageSwitch";
 import { Loading } from "./Loading";
 import { NotFound } from "./NotFound";
 import { SignOutButton } from "./SignOutButton";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 const allNavItems = features
   .flatMap((feature) => feature.navItems ?? [])
@@ -161,6 +162,7 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
           </nav>
           <div className="grid justify-items-start lg:mt-auto">
             <LanguageSwitch />
+            <ThemeSwitch />
             <SignOutButton />
             {user && (
               <p className="text-ink-soft max-w-full px-4 pt-1 text-sm break-all">
