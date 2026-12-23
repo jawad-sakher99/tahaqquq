@@ -10,6 +10,8 @@
   "closeName": "إغلاق {{name}}",
   "manage": "إدارة",
   "manageName": "إدارة {{name}}",
+  "history": "المدفوعات",
+  "historyName": "مدفوعات {{name}}",
   "paid": "المدفوع",
   "closedNote": "هذا التحصيل مغلق. أعد فتحه لإضافة دافعين.",
   "status": {
