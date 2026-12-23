@@ -1,0 +1,59 @@
+[project]
+name = "tahaqquq"
+version = "0.0.0"
+description = "Matches bank statements against expected CliQ payments"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic",
+    "argon2-cffi",
+    "cryptography",
+    "defusedxml",
+    "email-validator",
+    "fastapi",
+    "httpx",
+    "openpyxl",
+    "prometheus-client",
+    "psycopg[binary]",
+    "pydantic",
+    "pydantic-settings",
+    "pyjwt",
+    "python-multipart",
+    "sqlalchemy",
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = ["hypothesis", "mypy", "pytest", "pytest-cov", "ruff", "types-defusedxml", "types-openpyxl"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "DTZ", "RUF", "SIM", "PTH", "T20"]
+# RUF001-003 flag Arabic letters and digits as ambiguous, which this project needs.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Cookie", "fastapi.File"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+strict = true
+files = ["app", "tests"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error"]
