@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,22 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     database_url: Annotated[str, BeforeValidator(_use_psycopg)]
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # Signs access tokens and encrypts webhook secrets. Changing it signs everyone out.
+    secret_key: Annotated[SecretStr, Field(min_length=32)]
+    # Where people open the web app. Used in emailed links and to check the origin of WebSockets.
+    public_url: str = "http://localhost:25173"
+    cookie_secure: bool = True
+
+    smtp_host: str = "localhost"
+    smtp_port: int = 21025
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_starttls: bool = False
+    email_from: str = "Tahaqquq <no-reply@tahaqquq.example>"
+
+    # Runs the worker inside the API process, for hosting that offers a single service.
+    worker_embedded: bool = False
 
 
 @lru_cache
