@@ -1,0 +1,65 @@
+{
+  "email": "Email",
+  "password": "Password",
+  "newPassword": "Choose a password",
+  "passwordHint": "At least {{min}} characters. A few unrelated words are strong and easy to remember.",
+  "showPassword": "Show password",
+  "openApp": "Open the app",
+  "signOut": "Sign out",
+  "linkIncomplete": "The link is incomplete. Open it again from the email.",
+  "invalid": {
+    "email": "Enter a full email address, such as name@example.com.",
+    "passwordMissing": "Enter your password.",
+    "passwordLength": "Use between {{min}} and {{max}} characters."
+  },
+  "checkEmail": {
+    "title": "Check your email",
+    "missing": "Nothing after a few minutes? Look in the spam folder and check that the address is right."
+  },
+  "resend": {
+    "action": "Send the link again",
+    "done": "If this account still needs confirming, a new link is on its way."
+  },
+  "signUp": {
+    "title": "Create your account",
+    "intro": "We send a link to your email to confirm that it is yours.",
+    "action": "Create account",
+    "haveAccount": "Already have an account?",
+    "sent": "Open the link we sent to finish."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "action": "Sign in",
+    "forgot": "Forgot your password?",
+    "noAccount": "New to Tahaqquq?"
+  },
+  "verify": {
+    "title": "Confirm your email",
+    "intro": "Only confirm if you created this account yourself.",
+    "action": "Confirm email",
+    "doneTitle": "Email confirmed",
+    "doneBody": "Your account is ready. Sign in to start.",
+    "failedHelp": "If you confirmed before, just sign in. If not, signing in lets you ask for a new link."
+  },
+  "forgot": {
+    "title": "Reset your password",
+    "intro": "Enter your account's email and we will send you a link to choose a new password.",
+    "action": "Send link",
+    "sent": "If this address has an account, we sent it a link. It expires after one hour.",
+    "back": "Back to sign in"
+  },
+  "reset": {
+    "title": "Choose a new password",
+    "intro": "Saving it signs you out on every device.",
+    "action": "Save password",
+    "newLink": "Get a new link",
+    "doneTitle": "Password saved",
+    "doneBody": "You are signed out everywhere. Sign in with the new password."
+  },
+  "errors": {
+    "invalid_credentials": "The email or the password is wrong.",
+    "email_not_verified": "Confirm your email first. Open the link we sent you, or ask for a new one.",
+    "link_invalid": "This link has expired or was already used.",
+    "rate_limited": "Too many attempts. Wait a while, then try again."
+  }
+}
