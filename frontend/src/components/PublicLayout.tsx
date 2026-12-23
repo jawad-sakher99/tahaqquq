@@ -1,9 +1,41 @@
 import { useTranslation } from "react-i18next";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
+import { useErrorMessage } from "@/lib/useErrorMessage";
+import { useSession, useSignOut } from "@/lib/session";
+import { Button, buttonClass } from "./Button";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { Notice } from "./Notice";
+
+function AccountLinks() {
+  const { t } = useTranslation("auth");
+  const message = useErrorMessage();
+  const { user, isLoading } = useSession();
+  const signOut = useSignOut();
+  if (isLoading) return null;
+  if (!user) {
+    return (
+      <Link to="/sign-in" className={buttonClass("quiet")}>
+        {t("signIn.action")}
+      </Link>
+    );
+  }
+  return (
+    <>
+      {signOut.isError && <Notice tone="problem">{message(signOut.error)}</Notice>}
+      <Link to="/app" className={buttonClass("quiet")}>
+        {t("openApp")}
+      </Link>
+      <Button variant="quiet" busy={signOut.isPending} onClick={() => signOut.mutate()}>
+        {t("signOut")}
+      </Button>
+    </>
+  );
+}
 
 export function PublicLayout() {
   const { t } = useTranslation();
+  // A payer opens one private link and has no account, so a sign-in link there would only confuse.
+  const isPayerPage = useLocation().pathname.startsWith("/p/");
   return (
     <>
       <a
@@ -12,11 +44,14 @@ export function PublicLayout() {
       >
         {t("skipToContent")}
       </a>
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-4">
+      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
         <Link to="/" className="text-carbon rounded-sm text-xl font-bold">
           {t("appName")}
         </Link>
-        <LanguageSwitch />
+        <div className="flex flex-wrap items-center justify-end">
+          {!isPayerPage && <AccountLinks />}
+          <LanguageSwitch />
+        </div>
       </header>
       <main id="content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-16 outline-none">
         <Outlet />
