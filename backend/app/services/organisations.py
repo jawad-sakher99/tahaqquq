@@ -2,7 +2,8 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, delete, exists, select, update
+from sqlalchemy import Row, delete, exists, select
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
@@ -175,7 +176,7 @@ def _check_another_owner(session: Session, membership: Membership) -> None:
 def _revoke_invitations_from(session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID) -> int:
     """Someone who may no longer manage members must not bring people in, or come back, through an old link."""
     revoked = session.scalars(
-        update(Invitation)
+        sql_update(Invitation)
         .where(
             Invitation.organisation_id == organisation_id,
             Invitation.invited_by == user_id,
