@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
 from app.core.metrics import MetricsMiddleware, start_metrics_server
+from app.core.static_site import serve_static_site
 from app.jobs.worker import run_worker
 from app.services.live import hub
 
@@ -47,6 +48,8 @@ def create_app() -> FastAPI:
     )
     app.include_router(api_router)
     register_error_handlers(app)
+    if settings.static_dir:
+        serve_static_site(app, settings.static_dir, settings.public_url)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(MetricsMiddleware)
     return app
