@@ -1,0 +1,85 @@
+name: Images
+
+# Manual only while features are being built. The trigger for main comes back with the test stage.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  # A half-finished push would leave the two images on different versions.
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  image:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: api, context: backend, file: infra/docker/backend.prod.Dockerfile, publish: true }
+          - { name: web, context: frontend, file: infra/docker/web.prod.Dockerfile, publish: true }
+          # The hosting provider builds this one itself. Here it is only built and scanned.
+          - { name: single, context: ., file: infra/docker/single.Dockerfile, publish: false }
+    env:
+      IMAGE: ghcr.io/jawad-sakher99/tahaqquq-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-contexts: nginx=infra/docker/nginx
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+
+      - name: Fail on high and critical vulnerabilities that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: List every package in the image
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}:${{ github.sha }}
+          format: spdx-json
+          artifact-name: sbom-${{ matrix.name }}.spdx.json
+          upload-release-assets: false
+
+      - name: Sign in to GHCR
+        if: matrix.publish && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Same builder, so every layer comes from the build that was just scanned.
+      - name: Publish
+        if: matrix.publish && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-contexts: nginx=infra/docker/nginx
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:main
+          push: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
