@@ -5,6 +5,7 @@ from app.api import (
     audit,
     auth,
     collections,
+    demo,
     health,
     imports,
     invitations,
@@ -19,6 +20,7 @@ from app.api import (
 )
 
 api_router = APIRouter(prefix="/api")
+api_router.include_router(demo.router)
 api_router.include_router(health.router)
 api_router.include_router(review.router)
 api_router.include_router(public_payments.router)
