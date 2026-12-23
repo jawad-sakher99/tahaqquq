@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.logging import request_id_var
 from app.models import AuditEvent
+from app.services.live import publish_change
 
 GENESIS_HASH = "0" * 64
 
@@ -91,6 +92,8 @@ def record(
     event.hash = event_hash(event)
     session.add(event)
     session.flush()
+    # Whatever is worth an audit event is worth a refresh of the open screens.
+    publish_change(session, organisation_id)
 
 
 BrokenReason = Literal["empty", "changed", "missing", "reordered"]

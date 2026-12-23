@@ -39,6 +39,12 @@ def configure_logging(level: str) -> None:
         logging.getLogger(name).propagate = True
 
 
+def route_template(scope: Scope) -> str:
+    # scope["route"] knows only its own part of the path. FastAPI keeps the one with every router prefix here.
+    route = scope.get("fastapi", {}).get("effective_route_context") or scope.get("route")
+    return getattr(route, "path", "unmatched")
+
+
 class RequestLogMiddleware:
     """Gives every request an id and logs one line with the route template, never the real path."""
 
@@ -65,7 +71,7 @@ class RequestLogMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
-            route = getattr(scope.get("route"), "path", "unmatched")
+            route = route_template(scope)
             self.logger.info(
                 "request",
                 extra={
