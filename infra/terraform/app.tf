@@ -29,7 +29,10 @@ resource "helm_release" "local_services" {
   description = "Chart ${local.chart_hash["local-services"]}"
   max_history = 5
 
-  values = [yamlencode({ existingSecret = kubernetes_secret_v1.app.metadata[0].name })]
+  values = [yamlencode({
+    existingSecret = kubernetes_secret_v1.app.metadata[0].name
+    mailpit        = { ingress = { host = "mail.${local.ops_domain}", annotations = local.protected_ingress } }
+  })]
 }
 
 resource "helm_release" "app" {
