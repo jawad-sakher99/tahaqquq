@@ -26,3 +26,5 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | One sign-in in front of all internal tools (Traefik, oauth2-proxy, Dex) | One place to allow a group. Dex is small and supports groups for its local users | A proxy per tool, Keycloak |
 | 2026-12-24 | PostgreSQL and Mailpit are a separate Helm chart | The migration job needs the database before the app is installed, and real hosting brings its own database | One chart for everything |
 | 2026-12-24 | A cluster image tag is never reused for another build | Terraform and Kubernetes see no change when only the image behind a tag changes | `latest` |
+| 2026-12-24 | The public demo refuses every change that is not on a list | A new feature stays closed until someone decides, and strangers share one account | A check in each route |
+| 2026-12-24 | The demo imports only its own sample statements, compared byte for byte | A visitor could otherwise upload a real bank statement | Accepting any file |
