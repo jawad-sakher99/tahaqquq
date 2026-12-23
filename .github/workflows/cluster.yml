@@ -1,0 +1,137 @@
+name: Cluster deployment
+
+# Manual only while features are being built. The pull request and main triggers come back with the test stage.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: cluster-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  K3D_VERSION: v5.9.0
+  K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+  # Every helm command uses this cluster and namespace.
+  HELM_KUBECONTEXT: k3d-tahaqquq
+  HELM_NAMESPACE: tahaqquq
+  REGISTRY: ghcr.io/jawad-sakher99
+  URL: http://localhost:28080
+
+jobs:
+  deploy:
+    name: Install, upgrade and roll back on k3d
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v4.3.3 }
+      - name: Install k3d
+        run: |
+          curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/$K3D_VERSION/k3d-linux-amd64"
+          echo "$K3D_SHA256  /tmp/k3d" | sha256sum --check
+          sudo install /tmp/k3d /usr/local/bin/k3d
+
+      - name: Lint the charts
+        run: |
+          helm lint --strict infra/helm/tahaqquq -f infra/helm/tahaqquq/values-local.yaml
+          helm lint --strict infra/helm/local-services
+
+      # Tags `one` and `two` are good. In `broken` the API ends at once, while its migration and its worker still run:
+      # the kind of mistake that only shows once the new pods start.
+      - name: Build three releases
+        run: |
+          docker build -f infra/docker/backend.prod.Dockerfile -t "$REGISTRY/tahaqquq-api:one" backend
+          docker build -f infra/docker/web.prod.Dockerfile --build-context nginx=infra/docker/nginx -t "$REGISTRY/tahaqquq-web:one" frontend
+          docker tag "$REGISTRY/tahaqquq-api:one" "$REGISTRY/tahaqquq-api:two"
+          printf 'FROM %s\nCMD ["python", "-c", "raise SystemExit(1)"]\n' "$REGISTRY/tahaqquq-api:one" | docker build -t "$REGISTRY/tahaqquq-api:broken" -
+          docker tag "$REGISTRY/tahaqquq-web:one" "$REGISTRY/tahaqquq-web:two"
+          docker tag "$REGISTRY/tahaqquq-web:one" "$REGISTRY/tahaqquq-web:broken"
+
+      - name: Start the cluster
+        run: |
+          k3d cluster create --config infra/k3d/tahaqquq.yaml
+          kubectl config use-context "$HELM_KUBECONTEXT"
+          k3d image import --cluster tahaqquq "$REGISTRY"/tahaqquq-{api,web}:{one,two,broken}
+
+      - name: Create the namespace and its secret
+        run: |
+          kubectl create namespace "$HELM_NAMESPACE"
+          kubectl label namespace "$HELM_NAMESPACE" pod-security.kubernetes.io/enforce=restricted
+          password="$(openssl rand -hex 24)"
+          kubectl create secret generic tahaqquq --namespace "$HELM_NAMESPACE" \
+            --from-literal=POSTGRES_PASSWORD="$password" \
+            --from-literal=DATABASE_URL="postgresql+psycopg://tahaqquq:$password@postgres:5432/tahaqquq" \
+            --from-literal=SECRET_KEY="$(openssl rand -hex 32)"
+
+      - name: Install
+        run: |
+          helm install local-services infra/helm/local-services --wait --timeout 5m
+          helm install tahaqquq infra/helm/tahaqquq -f infra/helm/tahaqquq/values-local.yaml --set image.tag=one --wait --timeout 5m
+
+      - name: Write the check scripts
+        run: |
+          # The page, and the API with its database, through Traefik and nginx. Then the release every Deployment runs.
+          cat > /tmp/smoke.sh <<'EOF'
+          set -euo pipefail
+          get() { curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 10 "$URL$1"; }
+          get / | grep -q Tahaqquq
+          get /api/health/ready | grep -q '"ok"'
+          for name in api worker web; do
+            kubectl rollout status --namespace "$HELM_NAMESPACE" "deployment/tahaqquq-$name" --timeout 2m
+            image="$(kubectl get deployment --namespace "$HELM_NAMESPACE" "tahaqquq-$name" -o jsonpath='{.spec.template.spec.containers[0].image}')"
+            [[ "$image" == *":$1" ]] || { echo "$name runs $image instead of $1"; exit 1; }
+          done
+          EOF
+          # Runs a command while asking the API ten times a second. Fails if any answer was not 200.
+          cat > /tmp/without-downtime.sh <<'EOF'
+          set -uo pipefail
+          rm -f /tmp/answers
+          while true; do
+            curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 "$URL/api/health/ready" >> /tmp/answers
+            sleep 0.1
+          done &
+          prober=$!
+          "$@"; result=$?
+          sleep 15 # The last old pods are still ending.
+          kill "$prober"
+          sort /tmp/answers | uniq -c
+          [ -s /tmp/answers ] || { echo "No request was made."; exit 99; }
+          if grep -qv '^200$' /tmp/answers; then echo "Requests failed during the rollout."; exit 99; fi
+          exit "$result"
+          EOF
+
+      - name: Smoke test
+        run: bash /tmp/smoke.sh one
+
+      - name: Upgrade without losing a request
+        run: |
+          bash /tmp/without-downtime.sh helm upgrade tahaqquq infra/helm/tahaqquq -f infra/helm/tahaqquq/values-local.yaml \
+            --set image.tag=two --rollback-on-failure --timeout 5m
+          bash /tmp/smoke.sh two
+
+      - name: A broken release rolls back on its own
+        run: |
+          result=0
+          bash /tmp/without-downtime.sh helm upgrade tahaqquq infra/helm/tahaqquq -f infra/helm/tahaqquq/values-local.yaml \
+            --set image.tag=broken --rollback-on-failure --timeout 2m || result=$?
+          helm history tahaqquq
+          [ "$result" -ne 0 ] || { echo "The broken release was accepted."; exit 1; }
+          [ "$result" -ne 99 ] || exit 1
+          # Revision 3 is the broken release and 4 the rollback. A failed migration hook would prove less: no new pod would have started.
+          helm history tahaqquq -o json | jq -e '.[-2].status == "failed" and (.[-2].description | test("pre-upgrade") | not)
+            and .[-1].status == "deployed" and (.[-1].description | test("Rollback to 2"))'
+          bash /tmp/smoke.sh two
+
+      - name: What the cluster looked like
+        if: failure()
+        run: |
+          kubectl get all,ingress,networkpolicy --namespace "$HELM_NAMESPACE"
+          kubectl get events --namespace "$HELM_NAMESPACE" --sort-by .lastTimestamp | tail -50
+          for name in api worker web migrate; do
+            kubectl logs --namespace "$HELM_NAMESPACE" --selector "app.kubernetes.io/component=$name" --tail 50 --prefix || true
+          done
