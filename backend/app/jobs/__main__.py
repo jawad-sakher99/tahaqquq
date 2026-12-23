@@ -5,11 +5,19 @@ import threading
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.metrics import start_metrics_server
 from app.jobs.worker import run_worker
 
 
 def main() -> None:
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    start_metrics_server(
+        settings.metrics_port,
+        process="worker",
+        environment=settings.environment,
+        version=settings.app_version,
+    )
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         signal.signal(name, lambda *_: stop.set())
