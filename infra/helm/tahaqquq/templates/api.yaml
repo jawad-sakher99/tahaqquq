@@ -1,0 +1,119 @@
+{{- $ctx := dict "root" . "component" "api" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  # No replicas here: the autoscaler owns the number.
+  revisionHistoryLimit: 5
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "tahaqquq.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tahaqquq.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "tahaqquq.podDefaults" . | nindent 6 }}
+      # The preStop wait, 20 seconds for open WebSockets, and some room.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        {{- include "tahaqquq.podSecurity" 10001 | nindent 8 }}
+      topologySpreadConstraints:
+        {{- include "tahaqquq.spread" $ctx | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ .Values.image.registry }}/tahaqquq-api:{{ include "tahaqquq.tag" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "tahaqquq.containerSecurity" . | nindent 12 }}
+          env:
+            {{- include "tahaqquq.backendEnv" . | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 8000 }
+            - { name: metrics, containerPort: 9464 }
+          startupProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: http }
+            periodSeconds: 5
+            # The API gives the database 5 seconds to answer.
+            timeoutSeconds: 6
+          # Does not touch the database, so a database outage never restarts the API.
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            # New requests stop arriving a moment after the pod starts to end. Until then it keeps answering.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "tahaqquq.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+# Headless: Prometheus finds every pod by DNS. Pods that are not ready stay listed, because that is when their numbers matter.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api-metrics
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "tahaqquq.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - { name: metrics, port: 9464, targetPort: metrics }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ .Release.Name }}-api }
+  minReplicas: {{ .Values.api.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.api.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ .Values.api.autoscaling.targetCPU }} }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "tahaqquq.selectorLabels" $ctx | nindent 6 }}

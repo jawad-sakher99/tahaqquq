@@ -1,0 +1,60 @@
+# The chart installs the API, the worker, the web app and a migration job. It brings no database and no mail server.
+# Required: publicUrl, smtp.host, emailFrom, and a Secret (see existingSecret) that exists before the install.
+
+image:
+  registry: ghcr.io/jawad-sakher99
+  # Both images carry the same tag. Use a commit tag in production, so a rollback returns to known code.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Name of a Secret with the keys DATABASE_URL and SECRET_KEY, and optionally SMTP_USERNAME and SMTP_PASSWORD.
+# The chart never takes a secret value. After changing one: kubectl rollout restart deployment.
+existingSecret: tahaqquq
+
+# Where people open the web app. The ingress host comes from it.
+publicUrl: ""
+emailFrom: ""
+smtp:
+  host: ""
+  port: 587
+  starttls: true
+logLevel: INFO
+# Proxies that add to X-Forwarded-For: the ingress controller and nginx in the web pod.
+trustedProxyCount: 2
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  # Name of a TLS Secret. Sign-in cookies need HTTPS everywhere except on localhost.
+  tlsSecret: ""
+
+api:
+  # Each pod opens up to 15 database connections, plus a few of its own.
+  autoscaling: { minReplicas: 2, maxReplicas: 4, targetCPU: 70 }
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+worker:
+  # Workers never take the same job, so any number can run.
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+web:
+  replicas: 2
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 500m, memory: 128Mi }
+
+networkPolicy:
+  # Namespace of the ingress controller, and the one Prometheus reads the metrics from.
+  ingressNamespace: kube-system
+  monitoringNamespace: tahaqquq-ops
+  databasePort: 5432
+  # NetworkPolicy peers. Empty allows any address on the database or SMTP port.
+  databasePeers: []
+  smtpPeers: []

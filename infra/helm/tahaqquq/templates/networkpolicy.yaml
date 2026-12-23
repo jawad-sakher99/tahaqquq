@@ -1,0 +1,71 @@
+{{- /* Every pod gets a policy for both directions, so whatever is not listed here is refused. */ -}}
+{{- $root := . -}}
+{{- $np := .Values.networkPolicy -}}
+{{- range $component := list "api" "worker" "web" "migrate" }}
+{{- $ctx := dict "root" $root "component" $component }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $root.Release.Name }}-{{ $component }}
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tahaqquq.selectorLabels" $ctx | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if ne $component "migrate" }}
+  ingress:
+  {{- end }}
+    {{- if eq $component "web" }}
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.ingressNamespace }} } }
+      ports: [{ port: http }]
+    {{- end }}
+    {{- if eq $component "api" }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tahaqquq.selectorLabels" (dict "root" $root "component" "web") | nindent 14 }}
+      ports: [{ port: http }]
+    {{- end }}
+    {{- if has $component (list "api" "worker") }}
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $np.monitoringNamespace }} } }
+      ports: [{ port: metrics }]
+    {{- end }}
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    {{- if eq $component "web" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "tahaqquq.selectorLabels" (dict "root" $root "component" "api") | nindent 14 }}
+      ports: [{ port: 8000 }]
+    {{- else }}
+    - ports: [{ port: {{ $np.databasePort }} }]
+      {{- with $np.databasePeers }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if has $component (list "api" "worker") }}
+    - ports: [{ port: {{ $root.Values.smtp.port }} }]
+      {{- with $np.smtpPeers }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if eq $component "worker" }}
+    # Webhooks go to public HTTPS addresses only. The worker checks this too.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports: [{ port: 443 }]
+    {{- end }}
+{{- end }}

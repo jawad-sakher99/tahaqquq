@@ -1,0 +1,8 @@
+apiVersion: v2
+name: tahaqquq
+description: Confirms CliQ transfers by matching a bank statement against expected payments
+type: application
+version: 0.1.0
+# The image tag when image.tag is not set. CI publishes `main` and one tag per commit.
+appVersion: main
+kubeVersion: ">=1.34.0-0"
