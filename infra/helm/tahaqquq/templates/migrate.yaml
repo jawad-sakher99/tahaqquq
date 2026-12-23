@@ -1,0 +1,40 @@
+{{- $ctx := dict "root" . "component" "migrate" -}}
+# Runs before the new pods start, while the old version still serves. So each migration must keep the previous version working.
+# `helm rollback` brings back the old pods and leaves the database as it is.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels:
+    {{- include "tahaqquq.labels" $ctx | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    # A failed job stays, so its log can be read.
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels:
+        {{- include "tahaqquq.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "tahaqquq.podDefaults" . | nindent 6 }}
+      restartPolicy: Never
+      securityContext:
+        {{- include "tahaqquq.podSecurity" 10001 | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ .Values.image.registry }}/tahaqquq-api:{{ include "tahaqquq.tag" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["alembic", "upgrade", "head"]
+          securityContext:
+            {{- include "tahaqquq.containerSecurity" . | nindent 12 }}
+          env:
+            {{- include "tahaqquq.backendEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
