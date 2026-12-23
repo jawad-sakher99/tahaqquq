@@ -21,8 +21,13 @@ Queueing a matching run comes before step 4. It locks a waiting job with `SKIP L
 **The matching job works on a snapshot.** The engine runs without row locks. Then the affected rows are locked and read
 again. A transaction or request that differs from the snapshot is left alone, and another run is queued.
 
-**Only certain matches are automatic.** On top of the engine's rule M1, a person decides when the transaction was ever
-allocated before (split or undone), or when a refund was recorded for the request.
+**Only certain matches are automatic.** On top of the engine's rule M1, a person decides when:
+
+- the transaction was ever allocated before (split or undone)
+- a refund was recorded for the request
+- the request already got a transfer of exactly this amount. The same bank row imported from another file layout has
+  another fingerprint, so it could otherwise pay the second instalment. Two equal instalments therefore need one click
+- an outgoing row names the request's code, so the money may have been sent back
 
 **The database has the last word.** The trigger `check_allocation` repeats the checks on amount, direction and
 organisation. The service checks first, to give a clear error, and translates the trigger's error if it still fires.
