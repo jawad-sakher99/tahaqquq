@@ -28,6 +28,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.core.metrics import count_match
 from app.jobs.queue import handler
 from app.matching import engine
 from app.models import (
@@ -45,6 +46,7 @@ from app.services.allocations import (
     lock_requests,
     request_matching,
 )
+from app.services.live import publish_change
 from app.services.status import ZERO, balances
 
 logger = logging.getLogger(__name__)
@@ -166,6 +168,13 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
         add_allocations(session, organisation_id, None, shares)
     elif len(unchanged) < len(affected) or confirmations:
         request_matching(session, organisation_id)
+    for _, suggestion in confirmed.values():
+        count_match(suggestion.rule, "confirm")
+    for transaction_id in changed & unchanged:
+        for rule in {suggestion.rule for suggestion in wanted.get(transaction_id, {}).values()}:
+            count_match(rule, "review")
+    # Confirmations announce themselves through the audit log. New suggestions alone would not be seen.
+    publish_change(session, organisation_id)
     logger.info(
         "matching done",
         extra={
