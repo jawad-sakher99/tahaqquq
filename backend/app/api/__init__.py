@@ -11,6 +11,7 @@ from app.api import (
     organisations,
     payment_requests,
     public_payments,
+    reports,
     review,
 )
 
@@ -21,6 +22,7 @@ api_router.include_router(public_payments.router)
 api_router.include_router(collections.router)
 api_router.include_router(audit.router)
 api_router.include_router(live.router)
+api_router.include_router(reports.router)
 api_router.include_router(imports.router)
 api_router.include_router(organisations.router)
 api_router.include_router(invitations.router)
