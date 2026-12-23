@@ -1,0 +1,91 @@
+{
+  "nav": "Integrations",
+  "title": "Integrations",
+  "intro": "Connect Tahaqquq to your own website or system. You need a developer for this, and you can use Tahaqquq without it.",
+  "cancel": "Cancel",
+  "listSeparator": ", ",
+  "scopes": {
+    "write": "Add payers to a collection",
+    "read": "See the status and amounts of a payment"
+  },
+  "secret": {
+    "once": "Save this now. For your safety it will not be shown again.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Your browser did not allow copying. Select the text and copy it yourself.",
+    "done": "I saved it"
+  },
+  "keys": {
+    "title": "API keys",
+    "intro": "A key lets your system work with this organisation's payments. Treat it like a password, and use one key for each system.",
+    "name": "Name of the key",
+    "nameHint": "For example, the system that will use it",
+    "allowed": "What the key can do",
+    "create": "Create key",
+    "secret": "Your new API key",
+    "empty": "No keys yet. Create one when your system is ready to connect.",
+    "created": "Created on {{date}}.",
+    "lastUsed": "Last used on {{date}}.",
+    "neverUsed": "Never used.",
+    "revoke": "Revoke",
+    "revokeQuestion": "Systems that use this key stop working at once. This cannot be undone.",
+    "revoked": "Revoked on {{date}}"
+  },
+  "webhooks": {
+    "title": "Payment updates (webhooks)",
+    "intro": "Tahaqquq sends a signed message to your address each time the paid amount or status of a payment changes. It holds the payment code and amounts, never names or contact details.",
+    "address": "Address that receives the updates",
+    "addressHint": "A public address that starts with https://",
+    "create": "Add address",
+    "secret": "Signing secret for this address",
+    "empty": "No addresses yet. Your system can still ask for a payment's status with an API key.",
+    "on": "On",
+    "off": "Off",
+    "test": "Send a test",
+    "testSent": "The test is on its way. Its result appears in the list of sent updates below.",
+    "turnOff": "Turn off",
+    "turnOn": "Turn on",
+    "edit": "Change address",
+    "save": "Save address",
+    "delete": "Delete",
+    "deleteQuestion": "The address gets no more updates, and its sent updates disappear from the list below."
+  },
+  "deliveries": {
+    "title": "Sent updates",
+    "intro": "If an update does not arrive, Tahaqquq tries again for about a day. After you fix the problem you can send it again yourself.",
+    "empty": "Nothing has been sent yet. Add an address and send a test.",
+    "more": "Show more",
+    "paymentChanged": "Payment changed",
+    "test": "Test",
+    "status": {
+      "pending": "Waiting",
+      "delivered": "Delivered",
+      "failed": "Not delivered"
+    },
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "next": "next attempt {{date}}",
+    "resend": "Send again",
+    "problem": {
+      "bad_status": "The address answered with code {{code}}. It must answer with a code from 200 to 299.",
+      "timeout": "The address did not answer within 10 seconds.",
+      "connection_failed": "Could not connect to the address.",
+      "tls_failed": "The address does not have a valid security certificate.",
+      "address_refused": "The address was not found, or it is not on the public internet.",
+      "held_back": "Not tried this time, because the address had just stopped answering.",
+      "webhook_disabled": "The address was turned off.",
+      "secret_unreadable": "The signing secret can no longer be read. Delete this address and add it again."
+    }
+  },
+  "errors": {
+    "api_key_limit": "You have the most keys allowed. Revoke one you no longer use, then try again.",
+    "invalid_api_key": "The API key is missing or not valid.",
+    "scope_missing": "This API key is not allowed to do this.",
+    "idempotency_key_reused": "This Idempotency-Key was already used for a different request.",
+    "webhook_url_invalid": "Use a full address that starts with https://, on port 443 or 8443, without a user name or password.",
+    "webhook_address_refused": "This address was not found, or it is not on the public internet. Check it and try again.",
+    "webhook_limit": "You have the most addresses allowed. Delete one you no longer use, then try again.",
+    "webhook_disabled": "This address is turned off. Turn it on first.",
+    "rate_limited": "Too many attempts. Wait a minute, then try again."
+  }
+}

@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
 from app.core.money import PositiveMoney, format_money
-from app.jobs.queue import enqueue
 from app.models import Collection, PaymentRequest, PriceOption
 from app.models.collections import CollectionStatus
 from app.services import audit
+from app.services.allocations import request_matching
 from app.services.status import ZERO, balances
 
 PAGE_SIZE = 50
@@ -311,7 +311,7 @@ def open_collection(
     if collection.status != "open":
         _set_status(session, collection, actor_id, "open")
         # Transfers imported before now may belong to its payers.
-        enqueue(session, "match_transactions", {"organisation_id": str(organisation_id)})
+        request_matching(session, organisation_id)
     session.commit()
     return view_collection(session, organisation_id, collection.id)
 

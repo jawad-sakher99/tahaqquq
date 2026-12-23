@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError, not_found
 from app.core.metrics import observe_import
-from app.importing.files import HEADER_ROWS, FileProblem, Row
+from app.importing.files import HEADER_ROWS, MAX_ROWS, FileProblem, Row
 from app.importing.mapping import (
     Mapping,
     date_format_of,
@@ -26,15 +26,18 @@ from app.importing.mapping import (
 from app.importing.statement import (
     BadRow,
     StatementRow,
+    StoredRow,
     check_row_count,
     edge_days,
     interpret,
     is_partial_day,
+    may_repeat,
 )
 from app.importing.values import AMMAN
 from app.jobs.queue import enqueue, handler
 from app.models import LayoutProfile, Organisation, StatementImport, Transaction
 from app.models.bank import ImportStatus
+from app.services.allocations import request_matching
 from app.services.audit import record
 
 PAGE_SIZE = 20
@@ -148,7 +151,10 @@ def preview(session: Session, organisation_id: uuid.UUID, import_id: uuid.UUID, 
     )
     stored = _stored_without_reference(session, organisation_id, edge_days(valid))
     partial = is_partial_day(valid, stored, datetime.now(AMMAN).date())
-    return Preview(valid, bad, duplicates or 0, ["partial_day"] if partial else [])
+    warnings = ["partial_day"] if partial else []
+    if may_repeat(valid, _stored_between(session, organisation_id, valid)):
+        warnings.append("may_repeat")
+    return Preview(valid, bad, duplicates or 0, warnings)
 
 
 def start(
@@ -238,7 +244,7 @@ def run_import(session: Session, payload: dict[str, Any]) -> None:
         statement.imported_rows = _insert(session, statement, valid)
         statement.duplicate_rows = len(valid) - statement.imported_rows
         _close(statement, "done")
-        enqueue(session, "match_transactions", {"organisation_id": str(organisation_id)})
+        request_matching(session, organisation_id)
     _audit(session, statement, "import.finished", statement.created_by)
     if statement.error is None:
         observe_import(perf_counter() - started, statement.total_rows)
@@ -399,6 +405,35 @@ def _stored_without_reference(
             )
         )
     return stored
+
+
+def _stored_between(
+    session: Session, organisation_id: uuid.UUID, rows: list[StatementRow]
+) -> list[StoredRow]:
+    if not rows:
+        return []
+    days = {row.day for row in rows}
+    stored = session.execute(
+        select(
+            Transaction.booked_at,
+            Transaction.amount,
+            Transaction.direction,
+            Transaction.sender_name,
+            Transaction.note,
+            Transaction.bank_reference,
+            Transaction.fingerprint,
+        )
+        .where(
+            Transaction.organisation_id == organisation_id,
+            Transaction.booked_at >= datetime.combine(min(days), time(), AMMAN),
+            Transaction.booked_at < datetime.combine(max(days) + timedelta(days=1), time(), AMMAN),
+            # Only days of the file, or one wrong old date would load the organisation's whole history.
+            func.date(func.timezone("Asia/Amman", Transaction.booked_at)).in_(days),
+        )
+        # shortcut: enough for a warning; busier days than two full files need the comparison in SQL.
+        .limit(2 * MAX_ROWS)
+    )
+    return [StoredRow(*row) for row in stored]
 
 
 def _insert(session: Session, statement: StatementImport, rows: list[StatementRow]) -> int:
