@@ -37,6 +37,7 @@ from app.importing.values import AMMAN
 from app.jobs.queue import enqueue, handler
 from app.models import LayoutProfile, Organisation, StatementImport, Transaction
 from app.models.bank import ImportStatus
+from app.services.allocations import request_matching
 from app.services.audit import record
 
 PAGE_SIZE = 20
@@ -243,7 +244,7 @@ def run_import(session: Session, payload: dict[str, Any]) -> None:
         statement.imported_rows = _insert(session, statement, valid)
         statement.duplicate_rows = len(valid) - statement.imported_rows
         _close(statement, "done")
-        enqueue(session, "match_transactions", {"organisation_id": str(organisation_id)})
+        request_matching(session, organisation_id)
     _audit(session, statement, "import.finished", statement.created_by)
     if statement.error is None:
         observe_import(perf_counter() - started, statement.total_rows)

@@ -8,12 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
+from app.core.permissions import Permission
 from app.core.security import hash_token, new_token
 from app.models import Invitation, Membership, User
 from app.models.accounts import Role
 from app.services import audit
 from app.services.email import send_email
-from app.services.organisations import lock_organisation, require_verified_email
+from app.services.organisations import lock_for, lock_organisation, require_verified_email
 from app.services.rate_limit import hit
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ def create(
 ) -> Invitation:
     # Anyone can create an organisation, so without a limit this would be a way to send spam.
     hit(session, f"invitations:{actor_id}", 30, timedelta(days=1))
-    organisation = lock_organisation(session, organisation_id)
+    organisation = lock_for(session, organisation_id, actor_id, Permission.MANAGE_MEMBERS)
     already_member = exists().where(
         Membership.organisation_id == organisation_id,
         Membership.user_id == User.id,
@@ -104,7 +105,7 @@ def create(
 def revoke(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, invitation_id: uuid.UUID
 ) -> None:
-    lock_organisation(session, organisation_id)
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_MEMBERS)
     invitation = session.scalar(
         select(Invitation).where(
             Invitation.id == invitation_id,
