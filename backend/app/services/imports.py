@@ -422,7 +422,8 @@ def _stored_between(
             Transaction.note,
             Transaction.bank_reference,
             Transaction.fingerprint,
-        ).where(
+        )
+        .where(
             Transaction.organisation_id == organisation_id,
             Transaction.booked_at >= datetime.combine(min(days), time(), AMMAN),
             Transaction.booked_at < datetime.combine(max(days) + timedelta(days=1), time(), AMMAN),
