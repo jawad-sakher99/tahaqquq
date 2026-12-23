@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError, not_found
 from app.core.metrics import observe_import
-from app.importing.files import HEADER_ROWS, FileProblem, Row
+from app.importing.files import HEADER_ROWS, MAX_ROWS, FileProblem, Row
 from app.importing.mapping import (
     Mapping,
     date_format_of,
@@ -411,7 +411,7 @@ def _stored_between(
 ) -> list[StoredRow]:
     if not rows:
         return []
-    days = [row.day for row in rows]
+    days = {row.day for row in rows}
     stored = session.execute(
         select(
             Transaction.booked_at,
@@ -425,7 +425,11 @@ def _stored_between(
             Transaction.organisation_id == organisation_id,
             Transaction.booked_at >= datetime.combine(min(days), time(), AMMAN),
             Transaction.booked_at < datetime.combine(max(days) + timedelta(days=1), time(), AMMAN),
+            # Only days of the file, or one wrong old date would load the organisation's whole history.
+            func.date(func.timezone("Asia/Amman", Transaction.booked_at)).in_(days),
         )
+        # shortcut: enough for a warning; busier days than two full files need the comparison in SQL.
+        .limit(2 * MAX_ROWS)
     )
     return [StoredRow(*row) for row in stored]
 
