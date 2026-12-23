@@ -1,19 +1,60 @@
-# Tahaqquq
+# Tahaqquq (تحقّق)
 
 Confirms CliQ transfers by matching a bank statement against the payments an organiser expects.
 
-Built for student teams, events, courses and small sellers in Jordan who receive transfers in an ordinary bank
-account and today check screenshots by hand.
+**Status:** in development. All features are built, and testing has not started. Do not use it for real payments yet.
 
-- Only money in the bank statement makes a payment "paid". A screenshot or a claim never does.
-- Only certain matches are confirmed automatically. Everything else goes to a person, with the reasons.
+## The problem
+
+Student teams, events, courses and small sellers in Jordan collect fees by CliQ into an ordinary bank account. Payers send
+screenshots, and the organiser compares names and amounts by hand. A screenshot does not prove that the money arrived, names are spelled
+differently, some people pay the wrong amount, and one person sometimes pays for several.
+
+## How it works
+
+1. The organiser creates a collection with its prices and the CliQ alias to pay to.
+2. Each payer gets a private page with the exact amount, the alias and a short code such as `TQ-CX5AZR` to write in the transfer note.
+3. The organiser uploads the bank statement as CSV or Excel. Any bank works, and no bank sign-in is needed.
+4. Tahaqquq confirms the certain payments. Everything else goes to a review queue, with the reasons for each suggestion.
+5. The organiser confirms, splits or rejects. Reports go to Excel, and other systems are told by signed webhooks.
+
+Four rules hold everywhere:
+
+- When in doubt, a person decides. Only the exact code with the exact amount is confirmed automatically.
+- Only money in the bank statement makes a payment paid. A claim or a screenshot never does.
+- No money is counted twice.
 - Tahaqquq never holds, moves or refunds money.
 
-**Status:** in development.
+The app is in English and Arabic, with a full right-to-left layout.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  payer([Payer]) --> web
+  organiser([Organiser]) --> web
+  web["Web app<br>React"] -->|HTTP and WebSocket| api["API<br>FastAPI"]
+  other["Another system"] -->|API key| api
+  api --> db[("PostgreSQL<br>data and job queue")]
+  worker["Worker<br>imports, matching, webhooks"] --> db
+  worker -->|signed webhooks| other
+```
+
+The API and the worker are one codebase and one image. A job is saved in the same transaction as the change that needs it, so neither exists
+without the other.
+
+| Decision | Why | What it costs |
+|---|---|---|
+| [Fixed rules instead of machine learning](docs/adr/0001-explainable-matching-rules.md) | Every result has a reason that a treasurer can check | Some correct payments wait for a person |
+| [Row locks and a database trigger around money](docs/adr/0002-money-guards.md) | Two people and a job can work at the same moment | A strict lock order that new code must follow |
+| [PostgreSQL as the job queue](docs/adr/0003-postgresql-as-the-job-queue.md) | One service less, and no job without its change | Up to a second of waiting before a job starts |
+| [An audit log in a hash chain](docs/adr/0004-audit-log.md) | Changes to the past show | Changes in one organisation wait for each other briefly |
+
+Smaller choices are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Run it locally
 
-You need Docker with Compose. From the project folder:
+You need Git and Docker with Compose. From the project folder:
 
 ```sh
 cp .env.example .env
@@ -26,7 +67,31 @@ docker compose up --build
 | http://localhost:28000/api/docs | API documentation |
 | http://localhost:28025 | Mailpit, which catches every email the app sends |
 
-Change a port in `.env` if another program uses it.
+1. Open the web app and sign up with any address, such as `you@example.com`.
+2. Open the confirmation email in Mailpit.
+3. Create an organisation and fill it with sample data.
+
+Change a port in `.env` if another program uses it. The [bank simulator](bank-sim/README.md) makes larger synthetic statements with a known
+right answer for every row.
+
+## Limits
+
+- It believes the uploaded file. A treasurer who uploads an invented statement can make payments look paid, and the audit log shows who did it.
+- A transfer that is returned after its confirmation stays confirmed until a person undoes it.
+- The same transfer in two files with different columns is stored twice. The preview warns about it.
+- Bank statements differ. The layouts tried so far are synthetic, not exports of real banks.
+- The Kubernetes setup is for a local k3d cluster. It is not running anywhere in production.
+
+The security limits are in [docs/SECURITY.md](docs/SECURITY.md).
+
+## More
+
+| Document | For |
+|---|---|
+| [Integration](docs/INTEGRATION.md) | Creating payment requests from another system and receiving webhooks |
+| [Security](docs/SECURITY.md) | Threat model, evidence and known limits |
+| [Runbook](docs/RUNBOOK.md) | Alerts, backup, restore and the local cluster |
+| [Live demo](docs/LIVE_DEMO.md) | Putting the public demo online |
 
 ## License
 
