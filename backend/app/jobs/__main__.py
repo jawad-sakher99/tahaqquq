@@ -13,7 +13,10 @@ def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
     start_metrics_server(
-        settings.metrics_port, process="worker", environment=settings.environment, version=settings.app_version
+        settings.metrics_port,
+        process="worker",
+        environment=settings.environment,
+        version=settings.app_version,
     )
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
