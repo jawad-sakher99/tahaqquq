@@ -15,13 +15,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.money import format_money
 from app.core.security import hash_token, new_token
-from app.jobs.queue import enqueue
 from app.matching.reference import find_codes, new_code
 from app.models import Collection, PaymentRequest, PriceOption
 from app.services import audit
+from app.services.allocations import request_matching
 from app.services.payer_csv import normalise_phone, parse_payers, western_digits
 from app.services.request_summary import RequestSummary, StatusFilter, has_status, summarise, summary_query
 from app.services.status import ZERO, balances
+from app.services.webhooks import emit_payment_changed
 
 _REFERENCE_CONSTRAINT = "uq_payment_requests_organisation_id_reference"
 _REFERENCE_ATTEMPTS = 5
@@ -139,7 +140,7 @@ def create_request(
             }
         ],
     )
-    _match_again(session, collection.organisation_id)
+    request_matching(session, collection.organisation_id)
     audit.record(
         session,
         organisation_id=collection.organisation_id,
@@ -166,7 +167,7 @@ def import_requests(
     file = parse_payers(content, options)
     created = _insert(session, collection, [vars(row) for row in file.rows])
     total_due = sum((row.amount_due for row in file.rows), ZERO)
-    _match_again(session, collection.organisation_id)
+    request_matching(session, collection.organisation_id)
     audit.record(
         session,
         organisation_id=collection.organisation_id,
@@ -197,7 +198,9 @@ def update_request(
     for field in changed:
         setattr(request, field, changes[field])
     if {"amount_due", "payer_name"} & set(changed):
-        _match_again(session, organisation_id)
+        request_matching(session, organisation_id)
+    if "amount_due" in changed:
+        emit_payment_changed(session, organisation_id, [request.id])
     audit.record(
         session,
         organisation_id=organisation_id,
@@ -219,7 +222,8 @@ def cancel_request(
     """Allocations stay: the money did arrive. New money for this code goes to review."""
     request = _lock_active(session, organisation_id, request_id)
     request.cancelled_at = datetime.now(UTC)
-    _match_again(session, organisation_id)
+    request_matching(session, organisation_id)
+    emit_payment_changed(session, organisation_id, [request.id])
     audit.record(
         session,
         organisation_id=organisation_id,
@@ -293,11 +297,6 @@ def _lock_collection(session: Session, organisation_id: uuid.UUID, collection_id
 def _lock_for_new_payers(session: Session, collection: Collection) -> None:
     if _lock_collection(session, collection.organisation_id, collection.id).status == "closed":
         raise AppError(409, "collection_closed", "Open the collection again before you add payers.")
-
-
-def _match_again(session: Session, organisation_id: uuid.UUID) -> None:
-    """Money that is already imported may belong to what just changed."""
-    enqueue(session, "match_transactions", {"organisation_id": str(organisation_id)})
 
 
 def _insert(
