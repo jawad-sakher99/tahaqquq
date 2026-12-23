@@ -2,7 +2,6 @@
   "nav": "Integrations",
   "title": "Integrations",
   "intro": "Connect Tahaqquq to your own website or system. You need a developer for this, and you can use Tahaqquq without it.",
-  "cancel": "Cancel",
   "listSeparator": ", ",
   "scopes": {
     "write": "Add payers to a collection",
@@ -56,7 +55,6 @@
     "title": "Sent updates",
     "intro": "If an update does not arrive, Tahaqquq tries again for about a day. After you fix the problem you can send it again yourself.",
     "empty": "Nothing has been sent yet. Add an address and send a test.",
-    "more": "Show more",
     "paymentChanged": "Payment changed",
     "test": "Test",
     "status": {

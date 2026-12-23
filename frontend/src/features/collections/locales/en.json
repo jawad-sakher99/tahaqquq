@@ -4,11 +4,14 @@
   "new": "New collection",
   "filter": "Filter by status",
   "all": "All",
-  "status": { "draft": "Draft", "open": "Open", "closed": "Closed" },
+  "status": {
+    "draft": "Draft",
+    "open": "Open",
+    "closed": "Closed"
+  },
   "payers_one": "{{count}} payer",
   "payers_other": "{{count}} payers",
   "ofExpected": "of",
-  "more": "Show more",
   "empty": {
     "title": "Create your first collection",
     "body": "A collection is one thing people pay you for, such as a workshop or a trip. Set its prices and your CliQ alias, then add the payers. Each payer gets a code to write in the transfer note.",
@@ -57,7 +60,6 @@
     "datesHint": "Jordan time. They help match transfers. They do not open or close the collection for you.",
     "create": "Create collection",
     "save": "Save changes",
-    "cancel": "Cancel",
     "titleRequired": "Write a title.",
     "labelRequired": "Write a name, for example Student.",
     "amountInvalid": "Write an amount above 0 with up to 3 decimals, for example 12.500.",
@@ -70,7 +72,7 @@
     "closeFirst": "To permanently delete this data, close the collection first.",
     "delete": "Permanently delete personal data",
     "removed": "This removes the payers' names, phones and emails, refund notes, and the sender names and notes of transfers that belong only to this collection. Payment links stop working.",
-    "kept": "Amounts, codes, statuses and the audit log stay.",
+    "kept": "Amounts, codes, statuses and the activity log stay.",
     "permanent": "You cannot undo this or reopen the collection. Download the data first if you may need it.",
     "typeTitle": "To confirm, type the title: {{title}}",
     "deletedOn": "The personal data of this collection was permanently deleted on {{date}}. Amounts and codes were kept."

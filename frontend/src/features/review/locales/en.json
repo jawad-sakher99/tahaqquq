@@ -3,7 +3,6 @@
   "title": "Review transfers",
   "tabs": "Kinds of transfers",
   "list": "Transfers in this list",
-  "more": "Show more",
   "previous": "Previous",
   "next": "Next",
   "position": "{{index}} of {{total}}",
@@ -26,14 +25,14 @@
     },
     "dismissed": {
       "title": "No dismissed transfers",
-      "body": "Money that has nothing to do with a collection goes here when you dismiss it. You can bring it back at any time."
+      "body": "Money that has nothing to do with a collection goes here when you dismiss it. You can return it at any time."
     }
   },
   "gone": {
     "title": "This transfer is no longer in this list",
     "body": "Someone else may have handled it, or it moved to another tab. Choose Next to continue."
   },
-  "note": "Bank note",
+  "note": "Transfer note",
   "noNote": "The transfer has no note.",
   "bankReference": "Bank reference",
   "arrived": "arrived",
@@ -49,7 +48,7 @@
     "M7": "Possible duplicate"
   },
   "reasons": {
-    "code_exact": "The code {{reference}} is in the bank note.",
+    "code_exact": "The code {{reference}} is in the transfer note.",
     "amount_exact": "The amount that arrived is exactly what is due.",
     "amount_less": "Only {{received}} arrived and {{expected}} is due.",
     "amount_more": "{{received}} arrived but only {{expected}} is due.",
@@ -82,7 +81,7 @@
     "body": "The request of {{name}} is already paid, cancelled or closed. Confirm only if you are sure this money belongs to it."
   },
   "amountFor": "Amount for {{name}}",
-  "leftToAllocate": "Left to allocate: {{amount}}. What you leave stays in the queue.",
+  "leftToAllocate": "Left to allocate: {{amount}}. What you leave stays in review.",
   "allAllocated": "Left to allocate: 0.000",
   "blocker": {
     "choose": "Choose a payer to confirm.",
@@ -99,13 +98,13 @@
   "rejectAll": "Reject all",
   "dismiss": "Dismiss transfer",
   "dismissHint": "For money that has nothing to do with a collection",
-  "restore": "Bring back to the queue",
+  "restore": "Return to review",
   "undo": "Undo",
   "outcome": {
     "confirm": "Confirmed: {{amount}} from {{sender}}.",
     "reject": "Rejected for {{amount}} from {{sender}}. This match will not be suggested again.",
     "dismiss": "Dismissed: {{amount}} from {{sender}}.",
-    "restore": "Back in the queue: {{amount}} from {{sender}}.",
+    "restore": "Back in review: {{amount}} from {{sender}}.",
     "undone": "Undone: {{amount}} from {{sender}}.",
     "failed": "Not done for {{amount}} from {{sender}}. {{reason}}",
     "undoneDismiss": "Undone: {{amount}} from {{sender}}. It is under No match until its suggestions return, which takes a moment."
@@ -116,7 +115,7 @@
     "next": "Next transfer",
     "previous": "Previous transfer",
     "choose": "Choose a payer by number",
-    "confirm": "Confirm, or bring back a dismissed transfer",
+    "confirm": "Confirm, or return a dismissed transfer",
     "reject": "Reject the chosen payers",
     "rejectAll": "Reject all suggestions",
     "dismiss": "Dismiss the transfer",
@@ -124,8 +123,7 @@
     "search": "Find another payer",
     "undo": "Undo the last action",
     "help": "Show this list",
-    "enabled": "Use keyboard shortcuts",
-    "close": "Close"
+    "enabled": "Use keyboard shortcuts"
   },
   "history": {
     "received": "Money received",
@@ -135,7 +133,7 @@
     "manual": "Confirmed by a person {{date}}.",
     "reversed": "Undone {{date}}.",
     "undoOne": "Undo {{amount}}",
-    "undone": "Undone. The money is back in the review queue.",
+    "undone": "Undone. The money is back in review.",
     "refunds": "Refunds",
     "noRefunds": "No refund is recorded.",
     "bankReference": "Bank reference {{reference}}."
@@ -149,15 +147,14 @@
     "tooMuch": "This is more than the {{amount}} this payer has paid. Enter a smaller amount.",
     "note": "Note (optional)",
     "noteHint": "For example why, or the bank reference of the refund.",
-    "submit": "Record refund",
-    "cancel": "Cancel"
+    "submit": "Record refund"
   },
   "errors": {
     "changed": "This transfer or payer changed in the meantime. Someone else may have handled it. The list is up to date again.",
     "allocation_exceeds_transaction": "The amounts are more than what is left of this transfer. Check them against the current list.",
     "transaction_not_incoming": "Only money that came in can be confirmed.",
     "already_allocated": "This transfer is already confirmed, perhaps by someone else. The list is up to date again.",
-    "transaction_dismissed": "Someone dismissed this transfer. Bring it back from Dismissed first.",
+    "transaction_dismissed": "Someone dismissed this transfer. Return it from Dismissed first.",
     "duplicate_request": "The same payer is in the split twice. Remove one of them.",
     "already_reversed": "This confirmation was already undone.",
     "refund_depends_on_allocation": "A refund was recorded for this money, so the confirmation cannot be undone.",
