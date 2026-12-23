@@ -57,6 +57,18 @@ services:
         - { action: sync, path: ./backend/app, target: /srv/app }
         - { action: rebuild, path: ./backend/uv.lock }
 
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.jobs"]
+    # Time to finish the current job.
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    develop:
+      watch:
+        - { action: sync+restart, path: ./backend/app, target: /srv/app }
+        - { action: rebuild, path: ./backend/uv.lock }
+
   web:
     build:
       context: ./frontend
