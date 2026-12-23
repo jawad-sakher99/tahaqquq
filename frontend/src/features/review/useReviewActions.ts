@@ -141,7 +141,12 @@ export function useReviewActions(
     mutationFn: async (action: Undo) => {
       if (action.kind === "confirm") {
         for (const [index, id] of action.allocationIds.entries()) {
-          await api<undefined>(`${root}/allocations/${id}/reverse`, { method: "POST" });
+          await api<undefined>(`${root}/allocations/${id}/reverse`, { method: "POST" }).catch(
+            (error: unknown) => {
+              // Someone else undid this part. The other parts of the split still have to follow.
+              if (!(error instanceof ApiError && error.code === "already_reversed")) throw error;
+            },
+          );
           // If a later one fails, the next try continues with what is left.
           const allocationIds = action.allocationIds.slice(index + 1);
           setOutcome((current) => current && { ...current, undo: { ...action, allocationIds } });

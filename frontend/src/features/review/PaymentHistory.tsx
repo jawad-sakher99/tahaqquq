@@ -26,6 +26,8 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
   const [refunding, setRefunding] = useState(false);
 
   const reverse = useMutation({
+    // Without a connection, fail at once instead of sending it later.
+    networkMode: "always",
     mutationFn: (allocationId: string) =>
       api<undefined>(`${organisationPath(organisation.id)}/allocations/${allocationId}/reverse`, {
         method: "POST",
@@ -136,6 +138,7 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
       : undefined;
 
   const record = useMutation({
+    networkMode: "always",
     mutationFn: (exactAmount: string) =>
       api<unknown>(`${organisationPath(organisation.id)}/payment-requests/${requestId}/refunds`, {
         method: "POST",
