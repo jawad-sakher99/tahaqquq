@@ -187,3 +187,14 @@ GROUP BY endpoint_id, response_code, last_error ORDER BY count(*) DESC;
 - One endpoint: the problem is on the receiving side. Tell its owner. Retries continue by themselves.
 - Every endpoint: check that the worker can reach the internet and resolve names.
 - Never turn off the address checks to make a delivery pass. They stop requests into the private network.
+
+## On the k3d cluster
+
+Name the cluster every time: `kubectl --context k3d-tahaqquq -n tahaqquq ...`
+
+- **Logs:** `logs deployment/tahaqquq-api` (or `-worker`, `-web`). A failed migration: `logs job/tahaqquq-migrate`.
+- **Go back a release:** `helm --kube-context k3d-tahaqquq -n tahaqquq rollback tahaqquq`. The database is not rolled back, so each migration must
+  keep the previous version working.
+- **After changing a Secret:** `rollout restart deployment`.
+- **Sign-in to the tools is broken:** `kubectl --context k3d-tahaqquq -n tahaqquq-ops port-forward service/grafana 23000:80`, user `admin`,
+  password from `terraform output -raw grafana_admin_password`.

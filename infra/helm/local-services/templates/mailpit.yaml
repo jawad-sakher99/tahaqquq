@@ -48,7 +48,7 @@ spec:
     - { name: smtp, port: 1025, targetPort: smtp }
     - { name: http, port: 8025, targetPort: http }
 ---
-# The caught mails hold sign-in and reset links, so only the app can reach this pod. To read them: kubectl port-forward.
+# The caught mails hold sign-in and reset links, so only the app and the protected ingress can reach this pod.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -62,3 +62,32 @@ spec:
             matchLabels: { app.kubernetes.io/name: tahaqquq }
             matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [api, worker] }]
       ports: [{ port: smtp }]
+    {{- if .Values.mailpit.ingress.host }}
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ port: http }]
+    {{- end }}
+{{- with .Values.mailpit.ingress }}
+{{- if .host }}
+{{- if not .annotations }}
+{{- fail "mailpit.ingress.annotations must name the sign-in middleware" }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mailpit
+  annotations:
+    {{- toYaml .annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .className }}
+  rules:
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: mailpit, port: { name: http } } }
+{{- end }}
+{{- end }}

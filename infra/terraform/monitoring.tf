@@ -37,6 +37,12 @@ resource "helm_release" "prometheus" {
       retentionSize                 = "512MB"
       readinessProbeInitialDelay    = 5
       terminationGracePeriodSeconds = 30
+      ingress = {
+        enabled          = true
+        ingressClassName = "traefik"
+        annotations      = local.protected_ingress
+        hosts            = ["prometheus.${local.ops_domain}"]
+      }
       # Without the reload container, new rules need a new pod.
       podAnnotations = { "checksum/alerts" = sha1(local.alerts) }
       resources = {
@@ -123,7 +129,18 @@ resource "helm_release" "grafana" {
       readOnly  = true
     }]
 
+    ingress = {
+      enabled          = true
+      ingressClassName = "traefik"
+      annotations      = local.protected_ingress
+      hosts            = ["grafana.${local.ops_domain}"]
+    }
+
     "grafana.ini" = {
+      server = { root_url = local.ops_url.grafana }
+      # oauth2-proxy has checked the user, and only Traefik can reach this pod. The dashboards are code, so everyone only views.
+      "auth.proxy" = { enabled = true, header_name = "X-Auth-Request-Email", header_property = "email", auto_sign_up = true }
+      users        = { auto_assign_org_role = "Viewer" }
       dashboards = { default_home_dashboard_path = "/etc/grafana/dashboards/overview.json" }
       # No usage reports or update checks.
       analytics = { reporting_enabled = false, check_for_updates = false, check_for_plugin_updates = false }
@@ -135,43 +152,4 @@ resource "helm_release" "grafana" {
       limits   = { memory = "512Mi" }
     }
   })]
-}
-
-locals {
-  # Who may open a connection to which pod in the ops namespace. Everything else is refused.
-  ops_ingress = {
-    prometheus = { port = 9090, from = ["grafana"] }
-    grafana    = { port = 3000, from = [] }
-  }
-}
-
-resource "kubernetes_network_policy_v1" "ops" {
-  for_each = local.ops_ingress
-
-  metadata {
-    name      = each.key
-    namespace = kubernetes_namespace_v1.this["ops"].metadata[0].name
-  }
-
-  spec {
-    pod_selector {
-      match_labels = { "app.kubernetes.io/name" = each.key }
-    }
-    policy_types = ["Ingress"]
-
-    dynamic "ingress" {
-      for_each = each.value.from
-      content {
-        from {
-          pod_selector {
-            match_labels = { "app.kubernetes.io/name" = ingress.value }
-          }
-        }
-        ports {
-          port     = each.value.port
-          protocol = "TCP"
-        }
-      }
-    }
-  }
 }
