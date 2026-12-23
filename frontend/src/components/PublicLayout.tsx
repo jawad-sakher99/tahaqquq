@@ -1,18 +1,17 @@
+import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { DemoBanner } from "@/features/demo/DemoBanner";
-import { useErrorMessage } from "@/lib/useErrorMessage";
-import { useSession, useSignOut } from "@/lib/session";
-import { Button, buttonClass } from "./Button";
+import { useSession } from "@/lib/session";
+import { buttonClass } from "./Button";
 import { LanguageSwitch } from "./LanguageSwitch";
-import { Notice } from "./Notice";
+import { MainContent, SkipLink } from "./MainContent";
+import { SignOutButton } from "./SignOutButton";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 function AccountLinks() {
   const { t } = useTranslation("auth");
-  const message = useErrorMessage();
   const { user, isLoading } = useSession();
-  const signOut = useSignOut();
   if (isLoading) return null;
   if (!user) {
     return (
@@ -23,13 +22,10 @@ function AccountLinks() {
   }
   return (
     <>
-      {signOut.isError && <Notice tone="problem">{message(signOut.error)}</Notice>}
       <Link to="/app" className={buttonClass("quiet")}>
         {t("openApp")}
       </Link>
-      <Button variant="quiet" busy={signOut.isPending} onClick={() => signOut.mutate()}>
-        {t("signOut")}
-      </Button>
+      <SignOutButton />
     </>
   );
 }
@@ -40,26 +36,25 @@ export function PublicLayout() {
   const isPayerPage = useLocation().pathname.startsWith("/p/");
   return (
     <>
-      <a
-        href="#content"
-        className="bg-carbon text-on-carbon sr-only rounded-md px-4 py-2 focus:not-sr-only focus:absolute focus:m-2"
-      >
-        {t("skipToContent")}
-      </a>
+      <SkipLink />
       <DemoBanner />
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-        <Link to="/" className="text-carbon rounded-sm text-xl font-bold">
+        <Link to="/" className="text-carbon inline-flex min-h-11 items-center rounded-sm text-xl font-bold">
           {t("appName")}
         </Link>
         <div className="flex flex-wrap items-center justify-end">
-          {!isPayerPage && <AccountLinks />}
-          <LanguageSwitch />
+          {!isPayerPage && (
+            <Suspense>
+              <AccountLinks />
+            </Suspense>
+          )}
           <ThemeSwitch />
+          <LanguageSwitch />
         </div>
       </header>
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-16 outline-none">
+      <MainContent className="mx-auto max-w-5xl px-4 pb-16">
         <Outlet />
-      </main>
+      </MainContent>
     </>
   );
 }

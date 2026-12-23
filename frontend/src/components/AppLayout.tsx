@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
   NavLink,
   Navigate,
   Outlet,
-  ScrollRestoration,
   matchPath,
   useLocation,
   useNavigate,
@@ -27,7 +26,8 @@ import { useLiveUpdates } from "@/lib/useLiveUpdates";
 import { Button } from "./Button";
 import { ErrorNotice } from "./ErrorNotice";
 import { LanguageSwitch } from "./LanguageSwitch";
-import { Loading } from "./Loading";
+import { Loading, PageLoading } from "./Loading";
+import { MainContent, SkipLink, focusContent } from "./MainContent";
 import { NotFound } from "./NotFound";
 import { SignOutButton } from "./SignOutButton";
 import { ThemeSwitch } from "./ThemeSwitch";
@@ -36,6 +36,9 @@ const allNavItems = features
   .flatMap((feature) => feature.navItems ?? [])
   .sort((first, second) => first.order - second.order);
 
+// The names in the navigation live with their features. Asking for them together shows the menu in one piece.
+const NAMESPACES = ["organisations", "auth", ...allNavItems.map((item) => item.label.split(":")[0] ?? "")];
+
 function navItemsFor(organisation: CurrentOrganisation) {
   return allNavItems.filter((item) => organisation.can(item.permission));
 }
@@ -43,13 +46,7 @@ function navItemsFor(organisation: CurrentOrganisation) {
 /** Everything below needs a signed-in user. After sign-in, /app brings the person back to this page. */
 export function RequireSession() {
   const { user, isLoading } = useSession();
-  if (isLoading) {
-    return (
-      <div className="mx-auto max-w-5xl px-4">
-        <Loading />
-      </div>
-    );
-  }
+  if (isLoading) return <PageLoading />;
   return user ? <Outlet /> : <ToSignIn />;
 }
 
@@ -92,32 +89,23 @@ export function AppLayout() {
 
 /** The rail is the stub of the form: it stays while the slip beside it changes, along a perforated edge. */
 function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
-  const { t } = useTranslation("organisations");
+  const { t } = useTranslation(NAMESPACES);
   const { user } = useSession();
   const organisation = useOrganisation();
   useLiveUpdates(organisation.id);
   const { key: page } = useLocation();
-  const main = useRef<HTMLElement>(null);
   // Remembering the page it was opened on closes the menu by itself after a navigation.
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
   const menuOpen = menuOpenOn === page;
-  // The chosen link is hidden together with the menu on a phone, so focus moves to the new page.
-  const focusMain = () => main.current?.focus();
 
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <a
-        href="#content"
-        className="bg-carbon text-on-carbon sr-only z-10 rounded-md px-4 py-2 focus:not-sr-only focus:absolute focus:m-2"
-      >
-        {t("skipToContent")}
-      </a>
+      <SkipLink />
       <header className="border-field border-b border-dashed lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:border-e lg:border-b-0">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:pt-6">
           <Link
             to={`/app/${organisation.id}`}
-            onClick={focusMain}
-            className="text-carbon rounded-sm text-xl font-bold"
+            className="text-carbon inline-flex min-h-11 items-center rounded-sm text-xl font-bold"
           >
             {t("appName")}
           </Link>
@@ -132,19 +120,15 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
           </Button>
         </div>
         <div id="menu" className={cx("gap-5 pb-5 lg:flex lg:grow lg:flex-col", menuOpen ? "grid" : "hidden")}>
-          <OrganisationSwitcher
-            key={organisation.id}
-            current={organisation}
-            organisations={organisations}
-            onChoose={focusMain}
-          />
+          <OrganisationSwitcher key={organisation.id} current={organisation} organisations={organisations} />
           <nav aria-label={t("shell.navigation")}>
             <ul className="grid">
               {navItemsFor(organisation).map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={`/app/${organisation.id}/${item.to}`}
-                    onClick={focusMain}
+                    // On a phone the menu closes, also when this page is already open.
+                    onClick={focusContent}
                     className={({ isActive }) =>
                       cx(
                         "flex min-h-11 items-center border-e-4 px-4 py-2 -outline-offset-2 transition-colors",
@@ -172,16 +156,10 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
           </div>
         </div>
       </header>
-      <main
-        id="content"
-        ref={main}
-        tabIndex={-1}
-        className="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 outline-none sm:px-8 lg:pt-8"
-      >
+      <MainContent className="mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-8 lg:pt-8">
         <DemoBanner />
         <Outlet />
-      </main>
-      <ScrollRestoration />
+      </MainContent>
     </div>
   );
 }
@@ -189,11 +167,9 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
 function OrganisationSwitcher({
   current,
   organisations,
-  onChoose,
 }: {
   current: CurrentOrganisation;
   organisations: OrganisationSummary[];
-  onChoose: () => void;
 }) {
   const { t } = useTranslation("organisations");
   const linkClass = "hover:bg-carbon-wash flex min-h-11 items-center rounded-md px-3 py-2 break-words";
@@ -208,7 +184,7 @@ function OrganisationSwitcher({
           .filter((organisation) => organisation.id !== current.id)
           .map((organisation) => (
             <li key={organisation.id}>
-              <Link to={`/app/${organisation.id}`} onClick={onChoose} className={linkClass}>
+              <Link to={`/app/${organisation.id}`} className={linkClass}>
                 <bdi>{organisation.name}</bdi>
               </Link>
             </li>
