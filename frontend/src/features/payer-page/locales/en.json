@@ -1,0 +1,76 @@
+{
+  "intro": "{{name}}, this is your payment to {{organisation}}.",
+  "offline": "No connection to the server. Check your internet. This page updates when you are back online.",
+  "lastUpdate": "What you see below is from {{time}}.",
+  "invalid": {
+    "title": "This payment link is not valid",
+    "body": "It may be incomplete, or it was replaced or deleted. Open the full link again, or ask the organiser for a new one. Do not send money without it."
+  },
+  "state": {
+    "unpaid": {
+      "title": "Waiting for your transfer",
+      "body": "Follow the three steps below in your bank app."
+    },
+    "claimed": {
+      "title": "Not confirmed yet",
+      "body": "You said you paid on {{time}}. {{organisation}} now has to check the bank statement. You do not need to send it again."
+    },
+    "partial": {
+      "title": "{{paid}} JOD received, {{remaining}} JOD still to pay",
+      "body": "Send only the remaining amount, with the same code."
+    },
+    "closed": {
+      "title": "Not open for payments now",
+      "body": "Ask {{organisation}} before you send any money."
+    },
+    "paid": {
+      "title": "Paid in full",
+      "body": "Your transfer was found in the bank statement. There is nothing more to do."
+    },
+    "overpaid": {
+      "title": "Paid, but more than the amount due",
+      "body": "{{due}} JOD was due and {{paid}} JOD was received. Contact {{organisation}} about the difference."
+    },
+    "refunded": {
+      "title": "Refunded",
+      "body": "{{organisation}} recorded that your money was sent back. Do not pay again unless they ask you to."
+    },
+    "cancelled": {
+      "title": "This payment was cancelled",
+      "body": "Do not send any money. If you already sent it, contact {{organisation}}."
+    }
+  },
+  "summary": {
+    "due": "Amount due",
+    "paid": "Received",
+    "code": "Reference code"
+  },
+  "steps": {
+    "title": "How to pay",
+    "open": "Open your bank app and choose a CliQ transfer.",
+    "send": "Send the exact amount to this alias.",
+    "note": "Write this code in the transfer note.",
+    "why": "The code is how your transfer is recognised as yours."
+  },
+  "field": {
+    "amount": "Exact amount",
+    "alias": "CliQ alias",
+    "code": "Reference code"
+  },
+  "copy": {
+    "action": "Copy",
+    "done": "Copied",
+    "announce": "Copied: {{what}}",
+    "failed": "Could not copy. Press and hold the text, or type it.",
+    "amount": "amount",
+    "alias": "alias",
+    "code": "code"
+  },
+  "showDetails": "Show the transfer details again",
+  "rule": "Your payment is confirmed only when it appears in the bank statement.",
+  "claimHint": "“I have paid” only tells {{organisation}} to look for it.",
+  "claim": "I have paid",
+  "errors": {
+    "rate_limited": "Too many requests from your network. Wait a minute, then try again."
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "nav": "Statements",
+  "title": "Bank statements",
+  "intro": "Add the statement from your bank. Tahaqquq compares its transfers with the payments you expect.",
+  "cancel": "Cancel import",
+  "file": {
+    "title": "Add a statement",
+    "hint": "Drop a CSV, text or Excel (.xlsx) file here, or choose one. Up to 5 MB.",
+    "choose": "Choose a file",
+    "reading": "Reading the file…",
+    "privacy": "Nothing is imported until you have checked the rows. The file itself is deleted afterwards.",
+    "oneOnly": "Add one file at a time.",
+    "wrongType": "This is not a CSV, text or .xlsx file. Download the statement in one of these formats, or open it in Excel and save it as .xlsx.",
+    "empty": "This file is empty. Download the statement again from your bank.",
+    "tooLarge": "This file is larger than 5 MB. Download a shorter period and import it in parts."
+  },
+  "steps": {
+    "label": "Import steps",
+    "columns": "Columns",
+    "check": "Check",
+    "import": "Import"
+  },
+  "map": {
+    "title": "Tell us what each column holds",
+    "intro": "Select the row with the column titles, then give each useful column a meaning. Include the transfer note if there is one: that is where payers write their reference code.",
+    "amountMode": "How does the statement show amounts?",
+    "signed": "One column, with a minus sign for money out",
+    "split": "Two columns, one for money in and one for money out",
+    "table": "First rows of your file",
+    "headerRow": "Title row",
+    "headerRowNumber": "Row {{number}} holds the column titles",
+    "column": "Column {{number}}",
+    "ignore": "Not used",
+    "dateFormat": "How are the dates written?",
+    "dateAmbiguous": "The dates in this file can be read in more than one way. Choose the correct one, because a wrong choice puts transfers on the wrong day.",
+    "dateSample": "A date from your file:",
+    "dateReadAs": "Read as {{date}}",
+    "dateDoesNotFit": "This date does not fit",
+    "missing": "Before you continue:",
+    "check": "Check the rows"
+  },
+  "roles": {
+    "date": "Date",
+    "amount": "Amount",
+    "credit": "Money in",
+    "debit": "Money out",
+    "sender": "Sender name",
+    "note": "Transfer note",
+    "reference": "Bank reference"
+  },
+  "missing": {
+    "date": "Choose the column with the date.",
+    "amount": "Choose the column with the amount.",
+    "credit": "Choose the column with money in.",
+    "debit": "Choose the column with money out.",
+    "dateFormat": "Choose how the dates are written."
+  },
+  "dateFormats": {
+    "DMY": "Day, month, year",
+    "MDY": "Month, day, year",
+    "YMD": "Year, month, day"
+  },
+  "preview": {
+    "title": "Check before importing",
+    "recognised": "We recognised this layout and used the columns you saved as",
+    "dates": "Dates are read as: {{format}}. If a date below looks wrong, change the columns.",
+    "valid": "New rows to import",
+    "duplicate": "Already imported, will be skipped",
+    "bad": "Rows with a problem, will be left out",
+    "partialDayTitle": "The first or last day may be incomplete",
+    "partialDay": "This file may start or end in the middle of a day, and it has no bank reference numbers. If two identical transfers arrived that day, a later statement may not tell them apart. To be safe, download a statement that covers whole days.",
+    "nothingNew": "There is nothing new to import. The rows we could read were imported before.",
+    "nothingValid": "No row could be read. Check the title row, the columns and the date format.",
+    "badTitle": "Rows with a problem",
+    "badHint": "You can import the other rows without them, or correct the file and add it again.",
+    "line": "Line {{number}}",
+    "moreBad_one": "And {{count}} more row.",
+    "moreBad_other": "And {{count}} more rows.",
+    "rowsTitle_one": "First row as we read it",
+    "rowsTitle_other": "First {{count}} rows as we read them",
+    "layoutName": "Save these columns as (optional)",
+    "layoutHint": "For example, “Main account”. Next time, a statement with the same titles skips the column step.",
+    "import_one": "Import {{count}} row",
+    "import_other": "Import {{count}} rows",
+    "changeColumns": "Change columns",
+    "mayRepeat": "Some of these transfers look like ones you imported before, but with other columns. Importing them would show the same money twice. Go back and choose the same columns as last time."
+  },
+  "table": {
+    "line": "Line",
+    "date": "Date",
+    "direction": "Direction",
+    "amount": "Amount",
+    "sender": "Sender",
+    "note": "Note",
+    "reference": "Bank reference"
+  },
+  "directions": {
+    "in": "Money in",
+    "out": "Money out"
+  },
+  "reasons": {
+    "bad_date": "The date could not be read.",
+    "bad_amount": "The amount is not a number we can read.",
+    "missing_amount": "There is no amount.",
+    "zero_amount": "The amount is zero.",
+    "both_amounts": "There is both money in and money out in the same row.",
+    "text_too_long": "A text in this row is too long.",
+    "unknown": "This row could not be read."
+  },
+  "counts": {
+    "imported_one": "{{count}} row imported",
+    "imported_other": "{{count}} rows imported",
+    "duplicate_one": "{{count}} already imported",
+    "duplicate_other": "{{count}} already imported",
+    "bad_one": "{{count}} with a problem",
+    "bad_other": "{{count}} with a problem"
+  },
+  "result": {
+    "title": "Importing the statement",
+    "queued": "Waiting to start…",
+    "running": "Saving the rows…",
+    "done_one": "{{count}} row was imported.",
+    "done_other": "{{count}} rows were imported.",
+    "next": "Tahaqquq is now comparing the transfers with your payments. Any it is not sure about wait for your decision in review.",
+    "review": "Go to review",
+    "failedUnknown": "The import stopped because of a problem on our side.",
+    "failedNext": "Add the file again to retry. Rows that were already imported are not added twice.",
+    "cancelled": "This import was cancelled. No rows were added.",
+    "back": "Back to statements"
+  },
+  "history": {
+    "title": "Past imports",
+    "empty": "No statements yet. Add the first one above.",
+    "emptyViewer": "No statements have been imported yet.",
+    "unfinished": "The file was added, but its rows were not imported.",
+    "discard": "Discard",
+    "more": "Show more"
+  },
+  "status": {
+    "uploaded": "Not finished",
+    "queued": "Waiting",
+    "running": "Importing",
+    "done": "Imported",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "errors": {
+    "file_too_large": "This file is larger than 5 MB. Download a shorter period and import it in parts.",
+    "too_many_rows": "This file has more than 20,000 rows. Download a shorter period and import it in parts.",
+    "empty_file": "There are no rows in this file. Download the statement again from your bank.",
+    "unsupported_file": "This is not a CSV, text or .xlsx file. Download the statement in one of these formats.",
+    "unreadable_file": "This file could not be read. Open it in Excel, save it as a new .xlsx file, and add that one.",
+    "invalid_mapping": "The chosen columns do not fit this file. Change the columns and check again.",
+    "import_not_open": "This import was already started or cancelled. Go back to the statements to see it.",
+    "already_imported": "This file was already imported with other columns. Use the same columns as before.",
+    "several_sheets": "More than one sheet in this file could be the statement. Save the right one as its own file and add that.",
+    "import_expired": "This import was not finished within a day. Add the file again."
+  }
+}

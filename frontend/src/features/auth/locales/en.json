@@ -35,11 +35,12 @@
   },
   "verify": {
     "title": "Confirm your email",
-    "intro": "Only confirm if you created this account yourself.",
+    "intro": "Enter the password you chose when you signed up. If you did not create this account, close this page.",
     "action": "Confirm email",
     "doneTitle": "Email confirmed",
     "doneBody": "Your account is ready. Sign in to start.",
-    "failedHelp": "If you confirmed before, just sign in. If not, signing in lets you ask for a new link."
+    "failedHelp": "If you confirmed before, just sign in. If not, signing in lets you ask for a new link.",
+    "wrongPassword": "If you do not know the password, choose a new one. That confirms your email too."
   },
   "forgot": {
     "title": "Reset your password",

@@ -11,3 +11,18 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | The font (Alexandria) is served by the app | One family covers Arabic and Latin, and no visitor data goes to a font service | Google Fonts |
 | 2026-12-24 | English is the default language, Arabic is complete | Set by the owner. The payer page follows the browser language, because a payer never sees a settings screen | Arabic as the default |
 | 2026-12-24 | Digits are 0-9 on Arabic screens too | They match the bank statement and the reference codes | Arabic-Indic digits |
+| 2026-12-24 | Confirming an email needs the password chosen at sign-up | Otherwise a stranger could sign up with someone's address, and that person's click would activate the stranger's password | A link alone |
+| 2026-12-24 | Strict sign-in limits count per email and address together | A limit per email alone lets anyone lock the owner out | A limit per email only |
+| 2026-12-24 | Role changes and invitations re-read the actor's role under the organisation lock | The role checked by the route can change while the request waits | Only the check in the route |
+| 2026-12-24 | A payer CSV is imported completely or not at all, and `12,500` is refused | Half an import is hard to repair, and the comma can mean two amounts | Skipping bad lines, guessing |
+| 2026-12-24 | A bank row is identified by reference, day, amount and direction, plus its count in the file | Some banks give one reference to a transfer and its fee | The reference alone |
+| 2026-12-24 | Identical rows inside one file are all imported | Dropping one could lose real money. Two transfers with one code go to a person | Removing repeats |
+| 2026-12-24 | In the review queue one key confirms only exact matches and complete splits | A single key must never accept a guess | Preselecting the best suggestion |
+| 2026-12-24 | Each part of the reconciliation is summed on its own | Calculating one part as the rest would hide errors | A remainder |
+| 2026-12-24 | A repeated API call with the same `Idempotency-Key` returns no private link | The link would have to be stored, and deleting personal data would miss it | Storing it encrypted |
+| 2026-12-24 | Webhooks retry 7 times in about 25 hours, to public HTTPS addresses only | A day covers most outages, and an open target could reach our own network | Any address |
+| 2026-12-24 | A separate backup image with `pg_dump` and the app | The restore check needs both the server's tools and the app's audit check | A second audit check in SQL |
+| 2026-12-24 | A broken audit chain warns but does not stop a backup | A damaged log is a reason to keep more copies, not fewer | Stopping |
+| 2026-12-24 | One sign-in in front of all internal tools (Traefik, oauth2-proxy, Dex) | One place to allow a group. Dex is small and supports groups for its local users | A proxy per tool, Keycloak |
+| 2026-12-24 | PostgreSQL and Mailpit are a separate Helm chart | The migration job needs the database before the app is installed, and real hosting brings its own database | One chart for everything |
+| 2026-12-24 | A cluster image tag is never reused for another build | Terraform and Kubernetes see no change when only the image behind a tag changes | `latest` |
