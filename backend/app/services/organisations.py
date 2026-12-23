@@ -1,11 +1,14 @@
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from sqlalchemy import Row, delete, exists, select
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
-from app.models import Membership, Organisation, User
+from app.core.permissions import ROLE_PERMISSIONS, Permission
+from app.models import Invitation, Membership, Organisation, User
 from app.models.accounts import Role
 from app.services import audit
 
@@ -20,6 +23,26 @@ def lock_organisation(session: Session, organisation_id: uuid.UUID) -> Organisat
     )
     if organisation is None:
         raise not_found()
+    return organisation
+
+
+def lock_for(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, permission: Permission
+) -> Organisation:
+    """Locks the organisation and checks the permission again.
+
+    The route checked it before the wait for the lock. Meanwhile the actor may have been removed or given another role.
+    """
+    organisation = lock_organisation(session, organisation_id)
+    role = session.scalar(
+        select(Membership.role).where(
+            Membership.organisation_id == organisation_id, Membership.user_id == actor_id
+        )
+    )
+    if role is None:
+        raise not_found()
+    if permission not in ROLE_PERMISSIONS[role]:
+        raise AppError(403, "forbidden", "Your role does not allow this.")
     return organisation
 
 
@@ -71,7 +94,7 @@ def update(
     name: str | None,
     auto_confirm: bool | None,
 ) -> Organisation:
-    organisation = lock_organisation(session, organisation_id)
+    organisation = lock_for(session, organisation_id, actor_id, Permission.MANAGE_ORGANISATION)
     before = {"auto_confirm": organisation.auto_confirm}
     name_changed = name is not None and name != organisation.name
     if name is not None:
@@ -98,7 +121,7 @@ def delete_organisation(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, typed_name: str
 ) -> None:
     """Deletes every record of the organisation. Its audit events stay: they hold ids only."""
-    organisation = lock_organisation(session, organisation_id)
+    organisation = lock_for(session, organisation_id, actor_id, Permission.MANAGE_ORGANISATION)
     if typed_name != organisation.name:
         raise AppError(422, "name_mismatch", "The typed name is not the name of the organisation.")
     session.execute(delete(Organisation).where(Organisation.id == organisation_id))
@@ -122,8 +145,13 @@ def list_members(session: Session, organisation_id: uuid.UUID) -> Sequence[Row[M
     ).all()
 
 
-def _lock_member(session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID) -> Membership:
-    lock_organisation(session, organisation_id)
+def _lock_member(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, user_id: uuid.UUID, *, leaving: bool
+) -> Membership:
+    if leaving:
+        lock_organisation(session, organisation_id)
+    else:
+        lock_for(session, organisation_id, actor_id, Permission.MANAGE_MEMBERS)
     membership = session.scalar(
         select(Membership).where(Membership.organisation_id == organisation_id, Membership.user_id == user_id)
     )
@@ -145,14 +173,34 @@ def _check_another_owner(session: Session, membership: Membership) -> None:
         raise AppError(409, "last_owner", "An organisation needs at least one owner.")
 
 
+def _revoke_invitations_from(session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID) -> int:
+    """Someone who may no longer manage members must not bring people in, or come back, through an old link."""
+    revoked = session.scalars(
+        sql_update(Invitation)
+        .where(
+            Invitation.organisation_id == organisation_id,
+            Invitation.invited_by == user_id,
+            Invitation.used_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(UTC))
+        .returning(Invitation.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(revoked.all())
+
+
 def change_role(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, user_id: uuid.UUID, role: Role
 ) -> None:
-    membership = _lock_member(session, organisation_id, user_id)
+    membership = _lock_member(session, organisation_id, actor_id, user_id, leaving=False)
     before = membership.role
     if role != before:
         _check_another_owner(session, membership)
         membership.role = role
+        revoked = 0
+        if Permission.MANAGE_MEMBERS not in ROLE_PERMISSIONS[role]:
+            revoked = _revoke_invitations_from(session, organisation_id, user_id)
         audit.record(
             session,
             organisation_id=organisation_id,
@@ -161,7 +209,7 @@ def change_role(
             target_type="member",
             target_id=user_id,
             before={"role": before},
-            after={"role": role},
+            after={"role": role, "invitations_revoked": revoked},
         )
     session.commit()
 
@@ -170,10 +218,11 @@ def remove_member(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, user_id: uuid.UUID
 ) -> None:
     """Also used to leave: then the actor is the member."""
-    membership = _lock_member(session, organisation_id, user_id)
+    membership = _lock_member(session, organisation_id, actor_id, user_id, leaving=actor_id == user_id)
     _check_another_owner(session, membership)
     before = {"role": membership.role}
     session.delete(membership)
+    revoked = _revoke_invitations_from(session, organisation_id, user_id)
     audit.record(
         session,
         organisation_id=organisation_id,
@@ -182,5 +231,6 @@ def remove_member(
         target_type="member",
         target_id=user_id,
         before=before,
+        after={"invitations_revoked": revoked},
     )
     session.commit()
