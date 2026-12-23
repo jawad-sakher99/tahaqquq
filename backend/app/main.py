@@ -1,9 +1,27 @@
+import asyncio
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api import api_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
+from app.jobs.worker import run_worker
+
+
+@asynccontextmanager
+async def run_embedded_worker(_: FastAPI) -> AsyncIterator[None]:
+    stop = threading.Event()
+    worker = threading.Thread(target=run_worker, args=(stop,), name="worker")
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        await asyncio.to_thread(worker.join)
 
 
 def create_app() -> FastAPI:
@@ -14,6 +32,7 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=run_embedded_worker if settings.worker_embedded else None,
     )
     app.include_router(api_router)
     register_error_handlers(app)
