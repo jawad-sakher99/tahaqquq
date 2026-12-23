@@ -10,6 +10,7 @@ dependencies = [
     "defusedxml",
     "email-validator",
     "fastapi",
+    "httpcore",
     "httpx",
     "openpyxl",
     "prometheus-client",

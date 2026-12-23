@@ -23,6 +23,7 @@ from app.jobs.queue import enqueue
 from app.models import Allocation, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
 from app.services.status import ZERO, balances
+from app.services.webhooks import emit_payment_changed
 
 MATCH_JOB = "match_transactions"
 
@@ -78,6 +79,7 @@ def save_payment_changes(
             raise _GUARD_ERRORS[constraint]() from exc
         raise
     request_matching(session, organisation_id)
+    emit_payment_changed(session, organisation_id, {change.request_id for change in changes})
     for change in changes:
         audit.record(
             session,
