@@ -1,4 +1,4 @@
-# Tahaqquq (تحقّق)
+# Tahaqquq
 
 Confirms CliQ transfers by matching a bank statement against the payments an organiser expects.
 
@@ -10,6 +10,23 @@ account and today check screenshots by hand.
 - Tahaqquq never holds, moves or refunds money.
 
 **Status:** in development.
+
+## Run it locally
+
+You need Docker with Compose. From the project folder:
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+| Address | What it is |
+|---|---|
+| http://localhost:25173 | Web app |
+| http://localhost:28000/api/docs | API documentation |
+| http://localhost:28025 | Mailpit, which catches every email the app sends |
+
+Change a port in `.env` if another program uses it.
 
 ## License
 
