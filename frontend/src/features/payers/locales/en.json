@@ -1,0 +1,120 @@
+{
+  "title": "Payers",
+  "currency": "JOD",
+  "search": "Search by name or code",
+  "searchContacts": "Search by name, code, phone or email",
+  "filter": "Status",
+  "all": "All",
+  "more": "Show more",
+  "close": "Close",
+  "closeName": "Close {{name}}",
+  "manage": "Manage",
+  "manageName": "Manage {{name}}",
+  "paid": "Paid",
+  "closedNote": "This collection is closed. Open it again to add payers.",
+  "status": {
+    "unpaid": "Unpaid",
+    "claimed": "Says they paid",
+    "partial": "Partly paid",
+    "paid": "Paid",
+    "overpaid": "Overpaid",
+    "refunded": "Refunded",
+    "cancelled": "Cancelled"
+  },
+  "empty": {
+    "title": "No payers yet",
+    "body": "Each payer gets a private link and a code to write in the transfer note. That code is how their money is found in your bank statement.",
+    "filteredTitle": "No payers match",
+    "filteredBody": "Try another name or code, or show all statuses."
+  },
+  "fields": {
+    "name": "Name",
+    "phone": "Phone",
+    "email": "Email",
+    "price": "Price",
+    "amount": "Amount (JOD)",
+    "due": "Amount to pay",
+    "code": "Code",
+    "optional": "Optional"
+  },
+  "invalid": {
+    "payer_name": "Enter a name of up to 200 characters.",
+    "phone": "Enter a number such as 0791234567, or start with + and the country code.",
+    "email": "Enter an address such as name@example.com.",
+    "amount_due": "Enter an amount above 0 with up to three decimals, such as 12.500."
+  },
+  "add": {
+    "title": "Add payer",
+    "choosePrice": "Choose a price",
+    "priceOption": "{{label}}: {{amount}} JOD",
+    "otherAmount": "Another amount",
+    "submit": "Add payer"
+  },
+  "added": {
+    "title": "{{name}} was added",
+    "code": "The code to write in the transfer note",
+    "another": "Add another payer"
+  },
+  "link": {
+    "label": "Private link",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "The browser did not allow copying. The link is selected, so copy it yourself.",
+    "once": "Send it to this payer only. It is shown once, and you can replace it later."
+  },
+  "newLink": {
+    "note": "Lost the private link? Make a new one. The old link stops working at once.",
+    "submit": "Replace private link"
+  },
+  "edit": {
+    "amountHint": "Money is already confirmed for this payer. The status follows the new amount.",
+    "submit": "Save changes"
+  },
+  "cancel": {
+    "open": "Cancel this payment request",
+    "note": "The payer is no longer expected to pay. Confirmed money stays recorded, and new transfers with this code go to review. You cannot undo this.",
+    "submit": "Cancel payment request"
+  },
+  "import": {
+    "title": "Import from CSV",
+    "columns": "Put one payer on each line. The first row names the columns: name, phone, email, and amount or price option. Phone and email are optional.",
+    "rules": "Write amounts such as 12.500. If a line has a mistake, nothing is added and you see which lines to fix.",
+    "file": "CSV file",
+    "limits": "Up to 5,000 payers and 1 MB. From Excel, save as CSV UTF-8.",
+    "submit": "Import payers",
+    "done_one": "{{count}} payer was added",
+    "done_other": "{{count}} payers were added",
+    "downloaded": "A file with every name, code, amount and private link is downloading. Keep it: the links are not shown again. Send each payer only their own link.",
+    "download": "Download the file again",
+    "ignored": "These columns were not used: {{columns}}",
+    "badLines": "Lines to fix",
+    "line": "Line {{line}}:",
+    "moreLines": "These are the first {{shown}} of {{total}} lines."
+  },
+  "reasons": {
+    "name_missing": "The name is missing.",
+    "name_too_long": "The name is longer than 200 characters.",
+    "name_invalid": "The name has characters that cannot be used.",
+    "phone_invalid": "The phone number is not valid.",
+    "email_invalid": "The email address is not valid.",
+    "amount_missing": "There is no amount or price option.",
+    "amount_invalid": "The amount is not clear. Write it as 12.500, above 0.",
+    "price_option_unknown": "No single price in this collection has this name.",
+    "too_many_values": "There are more values than columns. Put values that contain a comma in quotes."
+  },
+  "errors": {
+    "amount_missing": "Enter an amount or choose a price.",
+    "price_option_unknown": "This price is no longer part of the collection. Reload the page and choose again.",
+    "collection_closed": "This collection is closed. Open it again to add payers.",
+    "payment_request_cancelled": "This payment request is cancelled, so it can no longer change.",
+    "personal_data_deleted": "The personal data of this collection was deleted, so its payers can no longer change.",
+    "payer_file_too_large": "The file is larger than 1 MB. Split it into smaller files.",
+    "payer_file_too_many_rows": "The file has more than 5,000 payers. Split it into smaller files.",
+    "payer_file_empty": "The file has no payers. Add at least one line below the column names.",
+    "payer_file_unreadable": "This is not a readable CSV file. Save it from Excel as CSV UTF-8 and try again.",
+    "payer_file_header": "The first row must have a name column, and an amount or price option column.",
+    "payer_file_repeated_column": "Two columns hold the same kind of value. Keep one of them and try again.",
+    "payer_file_bad_lines": "Nothing was added. Fix these lines and import the file again.",
+    "rate_limited": "Too many imports in a short time. Wait a while and try again."
+  }
+}

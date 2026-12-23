@@ -3,14 +3,16 @@
 import hashlib
 import json
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, NoReturn
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.logging import request_id_var
 from app.models import AuditEvent
+from app.services.live import publish_change
 
 GENESIS_HASH = "0" * 64
 
@@ -33,6 +35,21 @@ def event_hash(event: AuditEvent) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _reject_float(value: str) -> NoReturn:
+    raise ValueError("audit values never hold a float: write amounts as strings")
+
+
+def _as_stored(value: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The value as JSONB gives it back, so the hash still fits after a round trip.
+
+    Keys become strings here, before they are sorted for the hash. PostgreSQL rewrites floats such as 1e16.
+    """
+    if value is None:
+        return None
+    stored: dict[str, Any] = json.loads(json.dumps(value, allow_nan=False), parse_float=_reject_float)
+    return stored
+
+
 def record(
     session: Session,
     *,
@@ -50,6 +67,8 @@ def record(
     Call it last: it holds the organisation's chain until the commit.
     """
     session.flush()
+    # The lock and the read are separate statements: under READ COMMITTED the read then sees the event that the
+    # previous holder of the lock committed.
     session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(organisation_id), 0))))
     previous = session.scalar(
         select(AuditEvent.hash)
@@ -64,8 +83,8 @@ def record(
         action=action,
         target_type=target_type,
         target_id=target_id,
-        before=before,
-        after=after,
+        before=_as_stored(before),
+        after=_as_stored(after),
         request_id=request_id_var.get(),
         created_at=datetime.now(UTC),
         previous_hash=previous or GENESIS_HASH,
@@ -73,3 +92,62 @@ def record(
     event.hash = event_hash(event)
     session.add(event)
     session.flush()
+    # Whatever is worth an audit event is worth a refresh of the open screens.
+    publish_change(session, organisation_id)
+
+
+BrokenReason = Literal["empty", "changed", "missing", "reordered"]
+
+
+@dataclass(frozen=True)
+class ChainReport:
+    """`checked` counts the intact events before the break, or all of them. `last_hash` belongs to the last one."""
+
+    checked: int
+    last_hash: str
+    broken_position: int | None = None
+    reason: BrokenReason | None = None
+
+    @property
+    def intact(self) -> bool:
+        return self.reason is None
+
+
+def verify_chain(session: Session, organisation_id: uuid.UUID) -> ChainReport:
+    """Reads the log from the start and stops at the first event that does not fit.
+
+    `changed`: the event no longer matches its own hash. `missing`: the event before it was removed or replaced.
+    `reordered`: the event before it now stands somewhere else. `empty`: every organisation starts with
+    organisation.created, so no events at all means they were removed.
+
+    It cannot see events cut off the end, nor a chain recalculated from the change onwards: the hashes have no key.
+    Keep `checked` and `last_hash` outside the database to notice both: `checked` never shrinks, and while it is the
+    same, `last_hash` is too.
+    """
+    in_order = (
+        select(AuditEvent)
+        .where(AuditEvent.organisation_id == organisation_id)
+        .order_by(AuditEvent.position)
+        # populate_existing: compare what the database holds, not objects this session already has.
+        .execution_options(yield_per=1000, populate_existing=True)
+    )
+    checked = 0
+    previous = GENESIS_HASH
+    broken: AuditEvent | None = None
+    with session.scalars(in_order) as events:
+        for event in events:
+            if event_hash(event) != event.hash:
+                return ChainReport(checked, previous, event.position, "changed")
+            if event.previous_hash != previous:
+                broken = event
+                break
+            checked += 1
+            previous = event.hash
+    if broken is None:
+        return ChainReport(checked, previous) if checked else ChainReport(0, previous, reason="empty")
+    moved = session.scalar(
+        select(AuditEvent.id)
+        .where(AuditEvent.organisation_id == organisation_id, AuditEvent.hash == broken.previous_hash)
+        .limit(1)
+    )
+    return ChainReport(checked, previous, broken.position, "reordered" if moved else "missing")

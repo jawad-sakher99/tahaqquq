@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # Where people open the web app. Used in emailed links and to check the origin of WebSockets.
     public_url: str = "http://localhost:25173"
     cookie_secure: bool = True
+    # Proxies in front of the API that add to X-Forwarded-For. 0 ignores the header, because anyone can send it.
+    trusted_proxy_count: Annotated[int, Field(ge=0)] = 0
 
     smtp_host: str = "localhost"
     smtp_port: int = 21025
@@ -35,6 +37,11 @@ class Settings(BaseSettings):
 
     # Runs the worker inside the API process, for hosting that offers a single service.
     worker_embedded: bool = False
+
+    # Prometheus metrics on their own port, never published. 0 turns them off.
+    metrics_port: Annotated[int, Field(ge=0, le=65535)] = 0
+    # Set by the image build and shown in the metrics.
+    app_version: str = "dev"
 
 
 @lru_cache
