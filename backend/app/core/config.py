@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # Runs the worker inside the API process, for hosting that offers a single service.
     worker_embedded: bool = False
 
+    # Prometheus metrics on their own port, never published. 0 turns them off.
+    metrics_port: Annotated[int, Field(ge=0, le=65535)] = 0
+    # Set by the image build and shown in the metrics.
+    app_version: str = "dev"
+
 
 @lru_cache
 def get_settings() -> Settings:
