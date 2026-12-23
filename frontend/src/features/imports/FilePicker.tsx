@@ -16,7 +16,7 @@ function problemWith(files: File[]): string | null {
   const [file] = files;
   if (!file || files.length > 1) return "file.oneOnly";
   const name = file.name.toLowerCase();
-  if (!name.endsWith(".csv") && !name.endsWith(".xlsx")) return "file.wrongType";
+  if (![".csv", ".txt", ".xlsx"].some((ending) => name.endsWith(ending))) return "file.wrongType";
   if (file.size === 0) return "file.empty";
   if (file.size > MAX_BYTES) return "file.tooLarge";
   return null;
@@ -77,7 +77,7 @@ export function FilePicker({ onUploaded }: { onUploaded: (upload: Upload) => voi
         <input
           ref={input}
           type="file"
-          accept=".csv,.xlsx"
+          accept=".csv,.txt,.xlsx"
           hidden
           aria-label={t("file.choose")}
           onChange={(event) => {

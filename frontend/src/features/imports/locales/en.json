@@ -5,12 +5,12 @@
   "cancel": "Cancel import",
   "file": {
     "title": "Add a statement",
-    "hint": "Drop a CSV or Excel (.xlsx) file here, or choose one. Up to 5 MB.",
+    "hint": "Drop a CSV, text or Excel (.xlsx) file here, or choose one. Up to 5 MB.",
     "choose": "Choose a file",
     "reading": "Reading the file…",
     "privacy": "Nothing is imported until you have checked the rows. The file itself is deleted afterwards.",
     "oneOnly": "Add one file at a time.",
-    "wrongType": "This is not a CSV or .xlsx file. Download the statement in one of these formats, or open it in Excel and save it as .xlsx.",
+    "wrongType": "This is not a CSV, text or .xlsx file. Download the statement in one of these formats, or open it in Excel and save it as .xlsx.",
     "empty": "This file is empty. Download the statement again from your bank.",
     "tooLarge": "This file is larger than 5 MB. Download a shorter period and import it in parts."
   },
@@ -147,9 +147,12 @@
     "file_too_large": "This file is larger than 5 MB. Download a shorter period and import it in parts.",
     "too_many_rows": "This file has more than 20,000 rows. Download a shorter period and import it in parts.",
     "empty_file": "There are no rows in this file. Download the statement again from your bank.",
-    "unsupported_file": "This is not a CSV or .xlsx file. Download the statement in one of these formats.",
+    "unsupported_file": "This is not a CSV, text or .xlsx file. Download the statement in one of these formats.",
     "unreadable_file": "This file could not be read. Open it in Excel, save it as a new .xlsx file, and add that one.",
     "invalid_mapping": "The chosen columns do not fit this file. Change the columns and check again.",
-    "import_not_open": "This import was already started or cancelled. Go back to the statements to see it."
+    "import_not_open": "This import was already started or cancelled. Go back to the statements to see it.",
+    "already_imported": "This file was already imported with other columns. Use the same columns as before.",
+    "several_sheets": "More than one sheet in this file could be the statement. Save the right one as its own file and add that.",
+    "import_expired": "This import was not finished within a day. Add the file again."
   }
 }
