@@ -174,7 +174,11 @@ def dashboard(session: Session, organisation_id: uuid.UUID, collection_id: uuid.
     totals = session.execute(
         select(
             *_money_columns(balance),
-            *(func.count().filter(has_status(balance, status)).label(status) for status in statuses),
+            # Prefixed, because the amounts already use the names overpaid and refunded.
+            *(
+                func.count().filter(has_status(balance, status)).label(f"count_{status}")
+                for status in statuses
+            ),
             func.count().filter(has_status(balance, "claimed")).label("claimed"),
             func.count().filter(_owes(balance)).label("owing"),
         )
@@ -215,7 +219,7 @@ def dashboard(session: Session, organisation_id: uuid.UUID, collection_id: uuid.
     )
     return Dashboard(
         totals=Totals.model_validate(totals),
-        counts={status: totals._mapping[status] for status in statuses},
+        counts={status: totals._mapping[f"count_{status}"] for status in statuses},
         claimed=totals.claimed,
         owing_count=totals.owing,
         owing=[summarise(*row) for row in owing],
