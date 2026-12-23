@@ -59,7 +59,6 @@ interface WorkbenchProps {
   item: ReviewItem;
   state: ReviewState;
   position: string;
-  canReview: boolean;
   busy: boolean;
   shortcutsOn: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -68,7 +67,7 @@ interface WorkbenchProps {
 
 /** One transfer: the statement row on top, the payment slips it may belong to below it. */
 export function Workbench(props: WorkbenchProps) {
-  const { item, state, position, canReview, busy, shortcutsOn, headingRef, onDecide } = props;
+  const { item, state, position, busy, shortcutsOn, headingRef, onDecide } = props;
   const { t } = useTranslation("review");
   const { transaction, suggestions } = item;
   const [initial] = useState(() => firstChoice(item));
@@ -88,7 +87,7 @@ export function Workbench(props: WorkbenchProps) {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const deciding = canReview && state !== "dismissed";
+  const deciding = state !== "dismissed";
   const candidates: Candidate[] = [
     ...suggestions.map((suggestion) => ({ request: suggestion.request, suggestion })),
     ...added
@@ -172,7 +171,7 @@ export function Workbench(props: WorkbenchProps) {
   const rejectAll = () => reject(suggestions.map(({ request }) => request.id));
 
   useShortcuts(
-    shortcutsOn && canReview,
+    shortcutsOn,
     state === "dismissed"
       ? { confirm: () => decide({ kind: "restore" }) }
       : {
@@ -245,7 +244,7 @@ export function Workbench(props: WorkbenchProps) {
           </fieldset>
         ) : (
           <p className="border-field text-ink-soft border-t-2 border-dashed px-4 py-4">
-            {t(state === "dismissed" ? "wasDismissed" : deciding ? "nothingFits" : "nothingFitsViewer")}
+            {t(deciding ? "nothingFits" : "wasDismissed")}
           </p>
         )}
       </div>
@@ -311,7 +310,7 @@ export function Workbench(props: WorkbenchProps) {
           </div>
         </>
       )}
-      {canReview && state === "dismissed" && (
+      {state === "dismissed" && (
         <Button
           className="justify-self-start"
           aria-disabled={!ready || undefined}

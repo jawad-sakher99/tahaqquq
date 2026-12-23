@@ -94,7 +94,7 @@ interface SlipProps {
   suggestion: Suggestion | null;
   position: number;
   codeInNote: boolean;
-  /** Null for a viewer, who reads and cannot decide. */
+  /** Null for a dismissed transfer, which must be brought back before anyone decides. */
   choice: {
     split: boolean;
     chosen: boolean;

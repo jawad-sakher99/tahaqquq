@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/Button";
-import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
+import { Notice } from "@/components/Notice";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
+import { useErrorMessage } from "@/lib/useErrorMessage";
 import { REVIEW_STATES, useReviewCounts, useReviewQueue, type ReviewState } from "./api";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TransferList } from "./TransferList";
@@ -22,7 +23,18 @@ interface Selection {
 export function ReviewPage() {
   const { t } = useTranslation("review");
   const organisation = useOrganisation();
-  const canReview = organisation.can("review");
+  if (organisation.can("review")) return <ReviewQueue organisationId={organisation.id} />;
+  return (
+    <div className="grid gap-5">
+      <h1 className="text-2xl">{t("title")}</h1>
+      <p className="text-ink-soft max-w-prose">{t("notAllowed")}</p>
+    </div>
+  );
+}
+
+function ReviewQueue({ organisationId }: { organisationId: string }) {
+  const { t } = useTranslation("review");
+  const errorMessage = useErrorMessage("review");
   const [params, setParams] = useSearchParams();
   const state = REVIEW_STATES.find((name) => name === params.get("state")) ?? "suggested";
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -31,8 +43,8 @@ export function ReviewPage() {
   const [shortcutsOn, setShortcutsOn] = useShortcutSetting();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const queue = useReviewQueue(organisation.id, state);
-  const counts = useReviewCounts(organisation.id);
+  const queue = useReviewQueue(organisationId, state);
+  const counts = useReviewCounts(organisationId);
 
   /** Shows a transfer and moves the focus to its heading, so a screen reader reads it. */
   const open = useCallback((next: Selection | null) => {
@@ -41,7 +53,7 @@ export function ReviewPage() {
   }, []);
   const select = useCallback((id: string, index: number) => open({ state, id, index }), [open, state]);
 
-  const actions = useReviewActions(organisation.id, (from, id) => {
+  const actions = useReviewActions(organisationId, (from, id) => {
     if (id === null) {
       setFocusRequest((count) => count + 1);
       return;
@@ -90,12 +102,20 @@ export function ReviewPage() {
     next: () => go(1),
     previous: () => go(-1),
     help: () => setHelpOpen(true),
-    ...(canReview ? { undo: actions.undoLast } : {}),
+    undo: actions.undoLast,
   });
 
   const total = hasNextPage ? Math.max(counts.data?.[state] ?? 0, items.length) : items.length;
   const { outcome } = actions;
-  const retry = () => void (isFetchNextPageError ? fetchNextPage() : queue.refetch());
+  // Loading from the top also replaces a page marker that the server no longer accepts.
+  const failure = queue.isError && (
+    <Notice tone="problem">
+      <p>{errorMessage(queue.error)}</p>
+      <Button variant="danger" className="mt-3" onClick={() => void queue.refetch()}>
+        {t("common:retry")}
+      </Button>
+    </Notice>
+  );
 
   return (
     <div className="grid gap-5">
@@ -150,8 +170,8 @@ export function ReviewPage() {
 
       {queue.isPending ? (
         <Loading />
-      ) : queue.isError && items.length === 0 ? (
-        <ErrorNotice error={queue.error} onRetry={retry} />
+      ) : failure && items.length === 0 ? (
+        failure
       ) : items.length === 0 ? (
         hasNextPage ? (
           <Loading />
@@ -181,16 +201,14 @@ export function ReviewPage() {
               <Button variant="secondary" disabled={index === items.length - 1} onClick={() => go(1)}>
                 {t("next")}
               </Button>
-              {!canReview && <p className="text-ink-soft text-sm">{t("readOnly")}</p>}
             </div>
-            {queue.isError && <ErrorNotice error={queue.error} onRetry={retry} />}
+            {failure}
             {current ? (
               <Workbench
                 key={current.transaction.id}
                 item={current}
                 state={state}
                 position={t("position", { index: index + 1, total })}
-                canReview={canReview}
                 busy={actions.busy}
                 shortcutsOn={shortcutsOn}
                 headingRef={headingRef}

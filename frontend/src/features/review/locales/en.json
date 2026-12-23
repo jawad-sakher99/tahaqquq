@@ -9,7 +9,7 @@
   "position": "{{index}} of {{total}}",
   "transfer": "Transfer {{position}}: {{amount}} from {{sender}}",
   "unknownSender": "Unknown sender",
-  "readOnly": "You can read this list. An owner or a treasurer decides.",
+  "notAllowed": "Only an owner or a treasurer can review transfers. Ask an owner if you need this access.",
   "states": {
     "suggested": "Suggested",
     "unmatched": "No match",
@@ -53,7 +53,7 @@
     "amount_exact": "The amount that arrived is exactly what is due.",
     "amount_less": "Only {{received}} arrived and {{expected}} is due.",
     "amount_more": "{{received}} arrived but only {{expected}} is due.",
-    "code_typo": "The code in the note differs from {{reference}} in one character.",
+    "code_typo": "The note says {{written}}, which is close to the code {{reference}} but not the same.",
     "split_total": "The note has several codes, and together they add up to the {{total}} that arrived.",
     "name_similar": "The sender’s name is similar to {{name}}.",
     "dates_inside": "The money arrived while the collection was open.",
@@ -70,7 +70,6 @@
   "choosePayer": "Choose the payer of this transfer",
   "choosePayers": "Choose the payers who share this transfer",
   "nothingFits": "No payer fits this transfer. Search for one below, or dismiss it if it has nothing to do with a collection.",
-  "nothingFitsViewer": "No payer fits this transfer.",
   "wasDismissed": "Dismissed: this money has nothing to do with a collection.",
   "search": {
     "label": "Find another payer",
@@ -163,6 +162,6 @@
     "already_reversed": "This confirmation was already undone.",
     "refund_depends_on_allocation": "A refund was recorded for this money, so the confirmation cannot be undone.",
     "refund_exceeds_paid": "The refund is more than what this payer has paid. Enter a smaller amount.",
-    "invalid_cursor": "The list changed. Reload the page to start from the top."
+    "invalid_cursor": "The list changed. Try again to load it from the top."
   }
 }
