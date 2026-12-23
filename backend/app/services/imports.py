@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from time import perf_counter
 from typing import Any, NoReturn
 
 from sqlalchemy import func, select, tuple_, update
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError, not_found
+from app.core.metrics import observe_import
 from app.importing.files import HEADER_ROWS, FileProblem, Row
 from app.importing.mapping import (
     Mapping,
@@ -207,6 +209,7 @@ def cancel(
 @handler("run_import")
 def run_import(session: Session, payload: dict[str, Any]) -> None:
     """All rows or none: they are saved together with the import's status and the job."""
+    started = perf_counter()
     import_id, organisation_id = uuid.UUID(payload["import_id"]), uuid.UUID(payload["organisation_id"])
     # In its own transaction, because the job's one is invisible to the user until everything is done.
     with get_sessionmaker().begin() as progress:
@@ -237,6 +240,8 @@ def run_import(session: Session, payload: dict[str, Any]) -> None:
         _close(statement, "done")
         enqueue(session, "match_transactions", {"organisation_id": str(organisation_id)})
     _audit(session, statement, "import.finished", statement.created_by)
+    if statement.error is None:
+        observe_import(perf_counter() - started, statement.total_rows)
 
 
 @handler("expire_import")

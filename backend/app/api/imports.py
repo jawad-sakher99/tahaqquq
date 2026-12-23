@@ -25,6 +25,7 @@ from app.services.rate_limit import hit
 router = APIRouter(prefix="/organisations/{organisation_id}/imports", tags=["imports"])
 
 Importer = Annotated[Member, Depends(require(Permission.IMPORT_STATEMENTS))]
+Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
 
 PREVIEW_ROWS = 20
 # Enough to recognise a column. The full text of a hostile file would make a very large answer.
@@ -110,6 +111,7 @@ class PreviewRow(BaseModel):
 
 
 class PreviewOut(BaseModel):
+    # New rows only: the duplicates are not among them.
     valid_rows: int
     duplicate_rows: int
     bad_rows: list[BadRowOut]
@@ -165,7 +167,7 @@ async def _read_in_thread[**P, T](function: Callable[P, T], *args: P.args, **kwa
 
 
 @router.get("")
-def list_imports(member: Importer, session: SessionDep, cursor: uuid.UUID | None = None) -> ImportPage:
+def list_imports(member: Viewer, session: SessionDep, cursor: uuid.UUID | None = None) -> ImportPage:
     items, next_cursor = service.list_imports(session, member.organisation_id, cursor)
     return ImportPage(items=[ImportOut.model_validate(item) for item in items], next_cursor=next_cursor)
 
@@ -212,7 +214,7 @@ async def preview(member: Importer, session: SessionDep, import_id: uuid.UUID, b
     await run_in_threadpool(hit, session, f"import-preview:{member.user_id}", 200, _HOUR)
     result = await _read_in_thread(service.preview, session, member.organisation_id, import_id, body.mapping)
     return PreviewOut(
-        valid_rows=len(result.valid),
+        valid_rows=len(result.valid) - result.duplicate_rows,
         duplicate_rows=result.duplicate_rows,
         bad_rows=[BadRowOut.model_validate(row) for row in result.bad],
         rows=[PreviewRow.model_validate(row) for row in result.valid[:PREVIEW_ROWS]],

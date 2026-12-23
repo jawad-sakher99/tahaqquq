@@ -75,7 +75,9 @@ def read_sheets(content: bytes) -> list[list[Row]]:
         raise too_large()
     try:
         if content.startswith(_OLD_OFFICE):
-            raise _old_office_problem(content)
+            # Excel stores a workbook with a password in the same container as the old .xls format.
+            encrypted = "EncryptedPackage".encode("utf-16-le") in content
+            raise _encrypted() if encrypted else _unsupported()
         sheets = _read_xlsx(content) if content.startswith(b"PK\x03\x04") else [_read_csv(content)]
     except FileProblem:
         raise
@@ -104,11 +106,8 @@ def _unsupported() -> FileProblem:
     return FileProblem("unsupported_file", "The file is not CSV or XLSX.")
 
 
-def _old_office_problem(content: bytes) -> FileProblem:
-    # Excel stores a workbook with a password in the same container as the old .xls format.
-    if "EncryptedPackage".encode("utf-16-le") in content:
-        return FileProblem("encrypted_file", "The file is protected with a password.")
-    return FileProblem("old_excel_file", "The file is in the old .xls format.")
+def _encrypted() -> FileProblem:
+    return FileProblem("unreadable_file", "The file is protected with a password.")
 
 
 def _clean(text: str) -> str:
@@ -286,7 +285,7 @@ def _check_entries(archive: zipfile.ZipFile) -> None:
     if len(entries) > _MAX_ENTRIES:
         raise too_large()
     if any(entry.flag_bits & 1 for entry in entries):
-        raise FileProblem("encrypted_file", "The file is protected with a password.")
+        raise _encrypted()
     if "xl/workbook.xml" not in names or "[content_types].xml" not in names:
         raise _unsupported()
     if len(set(names)) != len(names):
@@ -297,7 +296,7 @@ def _check_entries(archive: zipfile.ZipFile) -> None:
         any(name.endswith("vbaproject.bin") or "/macrosheets/" in name for name in names)
         or b"macroenabled" in archive.read("[Content_Types].xml").lower()
     ):
-        raise FileProblem("macro_file", "The file contains macros.")
+        raise FileProblem("unsupported_file", "The file contains macros.")
 
 
 def _date_styles(archive: zipfile.ZipFile) -> tuple[set[int], set[int]]:
