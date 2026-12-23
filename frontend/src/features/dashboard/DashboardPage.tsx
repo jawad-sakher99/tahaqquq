@@ -1,18 +1,21 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Amount } from "@/components/Amount";
 import { buttonClass } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
+import { PageTitle } from "@/components/PageTitle";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Amount } from "@/components/Amount";
 import { isPositive, useDashboard, type Dashboard } from "@/features/reports/api";
 import { ProgressBar } from "@/features/reports/ProgressBar";
 import { formatAmount, formatDateTime } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
+import { GettingStarted } from "./GettingStarted";
 
 export function DashboardPage() {
   const dashboard = useDashboard();
+  const { can } = useOrganisation();
   if (dashboard.isPending) return <Loading />;
   if (dashboard.isError) {
     return <ErrorNotice error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
@@ -20,9 +23,11 @@ export function DashboardPage() {
   const { data } = dashboard;
   // Cancelled requests expect nothing, so with only those left nobody "has paid".
   const hasRequests = isPositive(data.totals.expected);
+  const starting = !hasRequests || data.last_import === null;
   return (
     <div className="grid gap-10">
       {hasRequests ? <Answer data={data} /> : <NothingYet />}
+      {starting && can("manage_collections") && <GettingStarted data={data} />}
       <NeedsYou data={data} hasRequests={hasRequests} />
       {hasRequests && (
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -36,17 +41,11 @@ export function DashboardPage() {
 
 function NothingYet() {
   const { t } = useTranslation("dashboard");
-  const { id, can } = useOrganisation();
-  const mayCreate = can("manage_collections");
+  const { can } = useOrganisation();
   return (
-    <section className="grid max-w-prose justify-items-start gap-4">
-      <h1 className="text-3xl">{t("empty.title")}</h1>
-      <p className="text-ink-soft">{t(mayCreate ? "empty.body" : "empty.viewer")}</p>
-      {mayCreate && (
-        <Link to={`/app/${id}/collections`} className={buttonClass()}>
-          {t("empty.action")}
-        </Link>
-      )}
+    <section className="grid max-w-prose gap-2">
+      <PageTitle tab={t("nav")}>{t("empty.title")}</PageTitle>
+      <p className="text-ink-soft">{t(can("manage_collections") ? "empty.body" : "empty.viewer")}</p>
     </section>
   );
 }
@@ -57,9 +56,9 @@ function Answer({ data }: { data: Dashboard }) {
   const { totals, owing_count: count, last_import: last } = data;
   return (
     <section className="grid max-w-3xl gap-4">
-      <h1 className="text-3xl sm:text-4xl">
+      <PageTitle tab={t("nav")} className="text-3xl sm:text-4xl">
         {count > 0 ? t("owe", { count, amount: formatAmount(totals.outstanding) }) : t("allPaid")}
-      </h1>
+      </PageTitle>
       <ProgressBar totals={totals} />
       <p>
         {t("collected", {
@@ -90,13 +89,6 @@ function NeedsYou({ data, hasRequests }: { data: Dashboard; hasRequests: boolean
       to: "imports",
       action: t("needs.openImports"),
       shown: canImport && last?.status === "failed",
-    },
-    {
-      key: "first",
-      text: t("needs.noImport"),
-      to: "imports",
-      action: t("needs.import"),
-      shown: canImport && hasRequests && last === null,
     },
     {
       key: "suggested",
@@ -136,7 +128,9 @@ function NeedsYou({ data, hasRequests }: { data: Dashboard; hasRequests: boolean
   ].filter((task) => task.shown);
 
   if (tasks.length === 0) {
-    return hasRequests ? <p className="text-matched font-medium">{t("needs.nothing")}</p> : null;
+    return hasRequests && last !== null ? (
+      <p className="text-matched font-medium">{t("needs.nothing")}</p>
+    ) : null;
   }
   return (
     <section className="grid gap-3">
@@ -210,7 +204,7 @@ function Collections({ data }: { data: Dashboard }) {
           <li key={collection.id} className="grid gap-1.5">
             <Link
               to={`/app/${id}/reports?collection=${collection.id}`}
-              className="text-carbon font-medium break-words underline-offset-4 hover:underline"
+              className="text-carbon inline-flex min-h-11 items-center font-medium break-words underline-offset-4 hover:underline"
             >
               <bdi>{collection.title}</bdi>
             </Link>
