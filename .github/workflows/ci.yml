@@ -1,0 +1,116 @@
+name: CI
+
+# Manual only while features are being built. The pull request and main triggers come back with the test stage.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TEST_DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
+  DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
+
+jobs:
+  backend-quality:
+    name: Backend lint, types and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest tests/unit
+
+  backend-integration:
+    name: Integration tests with PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults: { run: { working-directory: backend } }
+    services: &postgres
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: tahaqquq, POSTGRES_PASSWORD: tahaqquq, POSTGRES_DB: tahaqquq }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U tahaqquq" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync --locked
+      - run: uv run pytest tests/integration
+
+  migrations:
+    name: Migrations up, down and in step with the models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: backend } }
+    services: *postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync --locked
+      - name: Only one head
+        run: test "$(uv run alembic heads | wc -l)" -le 1
+      - run: uv run alembic upgrade head
+      - run: uv run alembic check
+      - run: uv run alembic downgrade base
+      - run: uv run alembic upgrade head
+
+  frontend:
+    name: Frontend lint, types, tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Python packages
+        working-directory: backend
+        run: |
+          uv export --locked --no-emit-project --format requirements-txt --output-file /tmp/requirements.txt
+          uvx pip-audit --requirement /tmp/requirements.txt --disable-pip
+      - name: npm packages
+        working-directory: frontend
+        run: npm audit --audit-level=high
