@@ -1,0 +1,160 @@
+{
+  "nav": "Activity log",
+  "title": "Activity log",
+  "intro": "Every change to payments, members and settings, newest first. Nobody can edit or delete an entry here.",
+  "older": "Show older activity",
+  "empty": "Nothing is recorded yet. The next change will appear here.",
+  "emptyFiltered": "Nothing matches these filters. Widen the dates or clear the filters.",
+  "system": "Tahaqquq, automatically",
+  "formerMember": "Former member",
+  "unknownAction": "Another change was made ({{action}})",
+  "check": {
+    "button": "Check the log",
+    "running": "Checking the log…",
+    "intact_one": "{{count}} entry checked. It has not been changed.",
+    "intact_other": "{{count}} entries checked. None was changed, removed or moved.",
+    "limit": "This check cannot notice entries removed from the end. Write the number down: at the next check it should be the same or higher.",
+    "broken": "The log was altered outside Tahaqquq.",
+    "reasons": {
+      "empty": "The log is empty, although creating the organisation is always recorded.",
+      "changed": "Entry {{position}} is not what was recorded at the time.",
+      "missing": "An entry just before entry {{position}} was removed or replaced.",
+      "reordered": "Entry {{position}} is not in its original place."
+    },
+    "next": "Do not rely on entries from this point on. Tell whoever runs your Tahaqquq server, and keep the database backups."
+  },
+  "filters": {
+    "label": "Filters",
+    "action": "What happened",
+    "anyAction": "Anything",
+    "from": "From",
+    "to": "To",
+    "oneActor": "Showing one person only.",
+    "oneTarget": "Showing one item only.",
+    "clear": "Clear filters"
+  },
+  "details": {
+    "field": "Detail",
+    "before": "Before",
+    "after": "After",
+    "noValues": "No values were recorded with this entry.",
+    "position": "Entry",
+    "actor": "Person ID",
+    "target": "Item ID",
+    "request": "Request ID",
+    "sameActor": "Show only this person",
+    "sameTarget": "Show only this item"
+  },
+  "actions": {
+    "organisation": {
+      "created": "The organisation was created",
+      "updated": "The organisation's settings were changed"
+    },
+    "member": {
+      "joined": "Someone accepted an invitation and joined",
+      "left": "A member left",
+      "role_changed": "A member's role was changed",
+      "removed": "A member was removed"
+    },
+    "invitation": {
+      "created": "Someone was invited",
+      "revoked": "An invitation was withdrawn"
+    },
+    "collection": {
+      "created": "A collection was created",
+      "updated": "A collection was edited",
+      "opened": "A collection was opened",
+      "closed": "A collection was closed",
+      "personal_data_deleted": "A collection's personal data was deleted",
+      "personal_data_exported": "A collection's personal data was exported"
+    },
+    "payment_request": {
+      "created": "A payer was added",
+      "imported": "Payers were added from a file",
+      "updated": "A payer's request was edited",
+      "cancelled": "A payer's request was cancelled",
+      "link_replaced": "A payer got a new private link",
+      "claimed": "A payer said they have paid"
+    },
+    "import": {
+      "started": "A statement import was started",
+      "finished": "A statement import finished",
+      "cancelled": "A statement import was cancelled"
+    },
+    "allocation": {
+      "created": "A transfer was confirmed for a payer",
+      "reversed": "A confirmation was undone"
+    },
+    "suggestion": {
+      "rejected": "A suggested match was rejected"
+    },
+    "transaction": {
+      "dismissed": "A transfer was set aside",
+      "restored": "A transfer was returned to review"
+    },
+    "refund": {
+      "recorded": "A refund was recorded"
+    },
+    "api_key": {
+      "created": "An API key was created",
+      "revoked": "An API key was revoked"
+    },
+    "webhook": {
+      "created": "A webhook was added",
+      "updated": "A webhook was edited",
+      "deleted": "A webhook was deleted"
+    }
+  },
+  "fields": {
+    "action": "Action",
+    "amount": "Amount",
+    "amount_due": "Amount due",
+    "auto_confirm": "Automatic confirmation",
+    "bad_rows": "Unreadable rows",
+    "changed": "Changed details",
+    "claimed_at": "Payer said they paid",
+    "cliq_alias": "CliQ alias",
+    "closes_at": "Closes",
+    "collection_id": "Collection ID",
+    "count": "Count",
+    "dismissed": "Set aside",
+    "duplicate_rows": "Rows already imported",
+    "events": "Events",
+    "expires_at": "Expires",
+    "import_id": "Import ID",
+    "imported_rows": "Imported rows",
+    "name": "Name",
+    "opens_at": "Opens",
+    "payers": "Payers",
+    "price_option_id": "Price option ID",
+    "price_options": "Prices",
+    "reference": "Reference code",
+    "request_id": "Payment request ID",
+    "reversed": "Undone",
+    "role": "Role",
+    "rule": "Matching rule",
+    "scopes": "Scopes",
+    "source": "Confirmed by",
+    "status": "Status",
+    "title": "Title",
+    "total_due": "Total due",
+    "total_rows": "Rows in the file",
+    "transaction_id": "Transfer ID",
+    "transactions": "Transfers",
+    "user_id": "Person ID"
+  },
+  "values": {
+    "none": "None",
+    "true": "Yes",
+    "false": "No",
+    "owner": "Owner",
+    "treasurer": "Treasurer",
+    "viewer": "Viewer",
+    "draft": "Draft",
+    "open": "Open",
+    "closed": "Closed",
+    "cancelled": "Cancelled",
+    "auto": "Tahaqquq",
+    "manual": "A person"
+  }
+}

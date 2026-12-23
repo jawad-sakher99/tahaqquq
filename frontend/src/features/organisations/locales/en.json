@@ -1,0 +1,101 @@
+{
+  "nav": "Settings",
+  "cancel": "Close",
+  "shell": {
+    "menu": "Menu",
+    "navigation": "Main",
+    "organisation": "Organisation:",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as"
+  },
+  "choose": { "title": "Choose an organisation" },
+  "new": {
+    "link": "New organisation",
+    "title": "Create an organisation",
+    "intro": "An organisation holds your collections, payers and bank statements. Use one for each team or business.",
+    "submit": "Create organisation",
+    "invited": "Were you invited to one? Open the link in the invitation email instead."
+  },
+  "roles": { "owner": "Owner", "treasurer": "Treasurer", "viewer": "Viewer" },
+  "roleHints": {
+    "owner": "Can do everything, including managing members and deleting the organisation.",
+    "treasurer": "Manages collections and payers, imports statements, reviews matches and sees reports.",
+    "viewer": "Sees collections, payment statuses and reports. Payers' phones and emails are hidden."
+  },
+  "fields": {
+    "name": "Organisation name",
+    "nameHint": "For example, the name of your team, course or shop.",
+    "email": "Email",
+    "emailHint": "They must sign in with this address to accept.",
+    "role": "Role"
+  },
+  "settings": { "title": "Settings" },
+  "details": {
+    "title": "Organisation",
+    "autoConfirm": "Confirm certain matches automatically",
+    "autoConfirmHint": "A match is certain when the transfer note has one valid code and the amount is exactly what is still due. When this is off, every match waits for review.",
+    "autoConfirmOn": "Certain matches are confirmed automatically.",
+    "autoConfirmOff": "Every match waits for review.",
+    "save": "Save changes",
+    "saved": "Changes saved."
+  },
+  "members": {
+    "title": "Members",
+    "you": "(you)",
+    "since": "{{role}} since {{date}}",
+    "changeRole": "Change role",
+    "changeRoleOf": "Change role of {{email}}",
+    "saveRole": "Save role",
+    "remove": "Remove",
+    "removeWho": "Remove {{email}}",
+    "removeTitle": "Remove this member?",
+    "removeBody": "They lose access at once. Everything they recorded stays."
+  },
+  "invitations": {
+    "title": "Invitations",
+    "send": "Send invitation",
+    "sent": "Invitation sent to",
+    "empty": "No invitations are waiting for an answer.",
+    "waiting": "Invitations waiting for an answer",
+    "until": "{{role}}, link works until {{date}}",
+    "expired": "{{role}}, link expired on {{date}}. Invite them again to send a new one.",
+    "cancel": "Cancel invitation",
+    "cancelWho": "Cancel invitation for {{email}}",
+    "cancelTitle": "Cancel this invitation?",
+    "cancelBody": "The link in the email stops working."
+  },
+  "leave": {
+    "title": "Leave",
+    "body": "You lose access at once. An owner can invite you again.",
+    "action": "Leave organisation",
+    "confirm": "Leave {{name}}?"
+  },
+  "delete": {
+    "title": "Delete",
+    "body": "This permanently deletes every collection, payer, statement and confirmation for all members. It cannot be undone.",
+    "action": "Delete organisation",
+    "confirm": "Delete {{name}}?",
+    "typeName": "Type the organisation's name to confirm"
+  },
+  "invitation": {
+    "title": "You are invited to an organisation",
+    "noToken": "This link is incomplete. Open it again from the invitation email.",
+    "sameEmail": "The invitation works only for the email address it was sent to.",
+    "accept": "Accept invitation",
+    "organisations": "Go to my organisations",
+    "signInFirst": "Sign in with the email address that received the invitation, then accept it.",
+    "signIn": "Sign in",
+    "signUp": "Create an account",
+    "afterSignUp": "If you create an account, confirm your email first, then open the invitation link again."
+  },
+  "errors": {
+    "email_not_verified": "Confirm your email address first. Open the link we emailed you when you signed up.",
+    "last_owner": "An organisation needs at least one owner. Make another member an owner first.",
+    "name_mismatch": "The name does not match. Type it exactly as shown.",
+    "already_member": "This person is already a member of the organisation.",
+    "invitation_invalid": "This invitation was already used, was cancelled or has expired. Ask an owner for a new one.",
+    "invitation_wrong_email": "This invitation was sent to another email address. Sign out, then sign in with that address.",
+    "email_not_sent": "The invitation was created, but the email could not be sent. Try again shortly to send a new link.",
+    "rate_limited": "Too many attempts. Wait a while, then try again."
+  }
+}
