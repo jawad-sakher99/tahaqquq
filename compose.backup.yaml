@@ -1,0 +1,31 @@
+# Daily backups on top of the app, in development or production:
+#   docker compose -f compose.yaml -f compose.backup.yaml up -d --build
+#   docker compose -p tahaqquq-prod -f compose.prod.yaml -f compose.backup.yaml up -d --build
+services:
+  backup:
+    build:
+      context: ./backend
+      dockerfile: ../infra/backup/Dockerfile
+      additional_contexts:
+        scripts: ./infra/backup
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-tahaqquq}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-tahaqquq}
+      PGDATABASE: ${POSTGRES_DB:-tahaqquq}
+    # shortcut: this volume is on the same computer as the database, copy it elsewhere once the data is real.
+    volumes: ["backups:/backups"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    # Passes the stop signal on, which a shell running as process 1 ignores.
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  backups:

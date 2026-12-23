@@ -27,6 +27,31 @@ Three things are always safe:
 
 Never change payments, allocations or audit events by hand in the database.
 
+## Backup and restore
+
+Start daily backups: `docker compose -f compose.yaml -f compose.backup.yaml up -d --build`.
+In production use `-p tahaqquq-prod -f compose.prod.yaml -f compose.backup.yaml`, and the same options below.
+
+Back up now:
+
+```bash
+docker compose -f compose.yaml -f compose.backup.yaml exec backup backup.sh
+```
+
+Restore the newest backup into a new, empty database and compare it:
+
+```bash
+docker compose -f compose.yaml -f compose.backup.yaml exec backup createdb tahaqquq_restore
+docker compose -f compose.yaml -f compose.backup.yaml exec backup restore-check.sh latest tahaqquq_restore
+```
+
+It ends with `OK` when all rows, totals and audit chains match. The live database is never a valid target.
+To go live with the restored copy, stop the API and the worker, set `POSTGRES_DB=tahaqquq_restore` in `.env`, and start everything again.
+
+Backups hold names and phone numbers, are not encrypted, and sit on the same computer as the database. Keep an encrypted copy elsewhere.
+
+In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of a command that contains a container path.
+
 ## ApiDown
 
 **Meaning.** Prometheus has not reached any API process for 1 minute. Organisers and payers see an error page.
@@ -162,3 +187,14 @@ GROUP BY endpoint_id, response_code, last_error ORDER BY count(*) DESC;
 - One endpoint: the problem is on the receiving side. Tell its owner. Retries continue by themselves.
 - Every endpoint: check that the worker can reach the internet and resolve names.
 - Never turn off the address checks to make a delivery pass. They stop requests into the private network.
+
+## On the k3d cluster
+
+Name the cluster every time: `kubectl --context k3d-tahaqquq -n tahaqquq ...`
+
+- **Logs:** `logs deployment/tahaqquq-api` (or `-worker`, `-web`). A failed migration: `logs job/tahaqquq-migrate`.
+- **Go back a release:** `helm --kube-context k3d-tahaqquq -n tahaqquq rollback tahaqquq`. The database is not rolled back, so each migration must
+  keep the previous version working.
+- **After changing a Secret:** `rollout restart deployment`.
+- **Sign-in to the tools is broken:** `kubectl --context k3d-tahaqquq -n tahaqquq-ops port-forward service/grafana 23000:80`, user `admin`,
+  password from `terraform output -raw grafana_admin_password`.
