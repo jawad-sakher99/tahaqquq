@@ -70,8 +70,16 @@ def sign_up(session: Session, email: str, password: str, language: Language) -> 
     return message
 
 
-def verify_email(session: Session, token: str) -> None:
+def verify_email(session: Session, token: str, password: str) -> None:
+    """Needs the password as well as the link.
+
+    Otherwise anyone could sign up with somebody else's address, and that person's click would activate an account
+    whose password the stranger knows. The owner of the address can still take the account with a password reset.
+    """
     user = _use_link(session, token, "verify_email")
+    if not passwords.verify_password(user.password_hash, password):
+        session.rollback()  # the link stays usable after a typing mistake
+        raise AppError(401, "invalid_credentials", "The password is not the one chosen at sign-up.")
     user.email_verified_at = user.email_verified_at or datetime.now(UTC)
     session.commit()
 
