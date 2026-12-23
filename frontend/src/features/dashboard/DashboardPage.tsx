@@ -21,7 +21,7 @@ export function DashboardPage() {
   // Cancelled requests expect nothing, so with only those left nobody "has paid".
   const hasRequests = isPositive(data.totals.expected);
   return (
-    <div className="grid gap-10 py-6">
+    <div className="grid gap-10">
       {hasRequests ? <Answer data={data} /> : <NothingYet />}
       <NeedsYou data={data} hasRequests={hasRequests} />
       {hasRequests && (

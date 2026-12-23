@@ -9,7 +9,7 @@ export function ReportsPage() {
   const [params] = useSearchParams();
   const view = params.get("view") === "statement" ? "statement" : "payers";
   return (
-    <div className="grid gap-6 py-6">
+    <div className="grid gap-6">
       <h1 className="text-3xl">{t("title")}</h1>
       <nav aria-label={t("tabs.label")} className="border-rule flex flex-wrap gap-x-2 border-b">
         {(["payers", "statement"] as const).map((name) => (

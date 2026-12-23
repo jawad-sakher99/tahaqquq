@@ -1,3 +1,4 @@
+import ipaddress
 import secrets
 import uuid
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 from starlette.requests import HTTPConnection
 
+from app.core.config import get_settings
 from app.core.db import SessionDep
 from app.core.errors import AppError, not_found
 from app.core.permissions import ROLE_PERMISSIONS, Permission
@@ -49,6 +51,28 @@ def get_current_user(request: Request, session: SessionDep) -> User:
     user = authenticate(session, request)
     check_csrf(request)
     return user
+
+
+def client_ip(request: Request) -> str:
+    """The caller's address, for rate limits.
+
+    Anyone can send X-Forwarded-For. Each of our proxies adds the address it saw at the end, so only the last
+    `trusted_proxy_count` entries are real.
+    """
+    peer = request.client.host if request.client else "unknown"
+    count = get_settings().trusted_proxy_count
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    value = forwarded[-count].strip() if 0 < count <= len(forwarded) else peer
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return peer
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        # One home or server gets a whole /64, so counting single addresses would limit nothing.
+        return str(ipaddress.IPv6Network((address, 64), strict=False))
+    return str(address)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
