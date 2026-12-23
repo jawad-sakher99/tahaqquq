@@ -75,7 +75,8 @@
   "cancel": {
     "open": "Cancel this payment request",
     "note": "The payer is no longer expected to pay. Confirmed money stays recorded, and new transfers with this code go to review. You cannot undo this.",
-    "submit": "Cancel payment request"
+    "submit": "Cancel payment request",
+    "title": "Cancel this payment request?"
   },
   "import": {
     "title": "Import from CSV",

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, isolate } from "@/lib/format";
 import { useErrorMessage } from "@/lib/useErrorMessage";
 import {
   organisationPath,
@@ -13,7 +13,6 @@ import {
   type Transaction,
 } from "./api";
 import { fromFils, toFils } from "./fils";
-import { isolate } from "./text";
 
 export type Decision =
   | { kind: "confirm"; allocations: { request_id: string; amount: string }[] }

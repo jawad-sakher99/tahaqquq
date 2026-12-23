@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { cx } from "@/lib/cx";
-import { formatAmount } from "@/lib/format";
-import type { RequestSummary, ReviewItem, ReviewState, Suggestion } from "./api";
+import { formatAmount, isolate } from "@/lib/format";
+import type { RequestSummary } from "@/lib/payments";
+import type { ReviewItem, ReviewState, Suggestion } from "./api";
 import { fromFils, toFils } from "./fils";
 import { findCode } from "./noteParts";
 import { PayerSearch } from "./PayerSearch";
 import { Slip, StatementRow } from "./Slip";
-import { isolate } from "./text";
 import type { Decision } from "./useReviewActions";
 import { useShortcuts } from "./useShortcuts";
 

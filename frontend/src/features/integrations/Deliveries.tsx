@@ -2,13 +2,12 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
-import { Notice } from "@/components/Notice";
-import { cx } from "@/lib/cx";
+import { MoreButton } from "@/components/MoreButton";
+import { Stamp } from "@/components/Stamp";
 import { formatDateTime } from "@/lib/format";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import { useDeliveries, useResend, type Delivery } from "./api";
 
-const STATUS_INK = { pending: "text-review", delivered: "text-matched", failed: "text-problem" };
+const INKS = { pending: "review", delivered: "matched", failed: "problem" } as const;
 
 export function Deliveries() {
   const { t } = useTranslation("integrations");
@@ -32,34 +31,22 @@ export function Deliveries() {
           ))}
         </ul>
       )}
-      {log.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="justify-self-center"
-          busy={log.isFetchingNextPage}
-          onClick={() => void log.fetchNextPage()}
-        >
-          {t("deliveries.more")}
-        </Button>
-      )}
+      <MoreButton list={log} />
     </section>
   );
 }
 
 function DeliveryRow({ delivery }: { delivery: Delivery }) {
   const { t, i18n } = useTranslation("integrations");
-  const message = useErrorMessage("integrations");
   const resend = useResend();
   const name = t(delivery.event === "test" ? "deliveries.test" : "deliveries.paymentChanged");
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 py-4">
       <div className="grid min-w-0 flex-1 basis-64 gap-1">
-        <p className="flex flex-wrap items-baseline gap-x-3">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-semibold">{name}</span>
           {delivery.reference && <bdi dir="ltr">{delivery.reference}</bdi>}
-          <span className={cx("text-sm font-medium", STATUS_INK[delivery.status])}>
-            {t(`deliveries.status.${delivery.status}`)}
-          </span>
+          <Stamp ink={INKS[delivery.status]}>{t(`deliveries.status.${delivery.status}`)}</Stamp>
         </p>
         <bdi dir="ltr" className="text-ink-soft justify-self-start text-sm break-all">
           {delivery.url}
@@ -90,7 +77,7 @@ function DeliveryRow({ delivery }: { delivery: Delivery }) {
       </Button>
       {resend.isError && (
         <div className="basis-full">
-          <Notice tone="problem">{message(resend.error)}</Notice>
+          <ErrorNotice error={resend.error} namespace="integrations" />
         </div>
       )}
     </li>

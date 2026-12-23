@@ -3,7 +3,7 @@ import { cx } from "@/lib/cx";
 
 const BASE =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 font-medium transition-colors " +
-  "disabled:cursor-not-allowed disabled:opacity-55";
+  "disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress aria-busy:opacity-55";
 
 const VARIANTS = {
   primary: "bg-carbon text-on-carbon hover:bg-carbon-strong",
@@ -30,13 +30,18 @@ export function Button({
   disabled,
   className,
   type = "button",
+  onClick,
+  "aria-disabled": ariaDisabled,
   ...rest
 }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={busy || disabled}
+      disabled={disabled}
+      // A disabled button drops the keyboard focus, so a busy one stays reachable and ignores the press.
+      aria-disabled={busy || ariaDisabled}
       aria-busy={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : onClick}
       className={buttonClass(variant, className)}
       {...rest}
     />

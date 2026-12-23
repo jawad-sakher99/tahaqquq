@@ -3,9 +3,16 @@ import { useErrorMessage } from "@/lib/useErrorMessage";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
 
-export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+interface ErrorNoticeProps {
+  error: unknown;
+  /** The feature whose own error codes can appear here. */
+  namespace?: string;
+  onRetry?: () => void;
+}
+
+export function ErrorNotice({ error, namespace, onRetry }: ErrorNoticeProps) {
   const { t } = useTranslation();
-  const message = useErrorMessage();
+  const message = useErrorMessage(namespace);
   return (
     <Notice tone="problem">
       <p>{message(error)}</p>

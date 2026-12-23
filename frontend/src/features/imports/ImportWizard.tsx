@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
-import { ImportError } from "./ImportError";
 import { ImportProgress } from "./ImportProgress";
 import { MappingStep } from "./MappingStep";
 import { PreviewStep } from "./PreviewStep";
@@ -77,7 +77,7 @@ export function ImportWizard({ upload, onClose }: { upload: Upload; onClose: () 
           </li>
         ))}
       </ol>
-      {cancel.isError && <ImportError error={cancel.error} />}
+      {cancel.isError && <ErrorNotice namespace="imports" error={cancel.error} />}
       {started ? (
         <ImportProgress started={started} onClose={onClose} />
       ) : mapping ? (

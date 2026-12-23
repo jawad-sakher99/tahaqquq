@@ -6,6 +6,7 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { ApiError } from "@/lib/api";
 import { useOrganisation } from "@/lib/organisation";
 import { useErrorMessage } from "@/lib/useErrorMessage";
@@ -62,6 +63,7 @@ function CollectionForm({ collection }: { collection?: Collection }) {
   const { id: organisationId } = useOrganisation();
   const save = useSaveCollection(collection?.id);
   const form = useRef<HTMLFormElement>(null);
+  const addPrice = useRef<HTMLButtonElement>(null);
 
   const [title, setTitle] = useState(collection?.title ?? "");
   const [alias, setAlias] = useState(collection?.cliq_alias ?? "");
@@ -121,8 +123,8 @@ function CollectionForm({ collection }: { collection?: Collection }) {
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className="grid max-w-2xl gap-8 py-6">
-      <h1 className="text-3xl">{t(collection ? "form.editTitle" : "form.newTitle")}</h1>
+    <form ref={form} onSubmit={submit} noValidate className="grid max-w-2xl gap-8">
+      <PageTitle>{t(collection ? "form.editTitle" : "form.newTitle")}</PageTitle>
 
       <div className="grid gap-5">
         <Field
@@ -177,13 +179,17 @@ function CollectionForm({ collection }: { collection?: Collection }) {
               variant="quiet"
               className="justify-self-start sm:mt-7.5"
               aria-label={t("form.removePriceNumber", { number: index + 1 })}
-              onClick={() => setPrices((rows) => rows.filter((other) => other.key !== row.key))}
+              onClick={() => {
+                setPrices((rows) => rows.filter((other) => other.key !== row.key));
+                addPrice.current?.focus(); // The pressed button disappears with its row.
+              }}
             >
               {t("form.removePrice")}
             </Button>
           </fieldset>
         ))}
         <Button
+          ref={addPrice}
           variant="secondary"
           className="justify-self-start"
           disabled={prices.length >= 50}
@@ -220,7 +226,9 @@ function CollectionForm({ collection }: { collection?: Collection }) {
         </div>
       </fieldset>
 
-      {save.isError && !aliasError && !closesError && <Notice tone="problem">{message(save.error)}</Notice>}
+      {save.isError && !aliasError && !closesError && (
+        <ErrorNotice error={save.error} namespace="collections" />
+      )}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={save.isPending}>
           {t(collection ? "form.save" : "form.create")}
@@ -229,7 +237,7 @@ function CollectionForm({ collection }: { collection?: Collection }) {
           to={collection ? `${listPath}/${collection.id}` : listPath}
           className={buttonClass("secondary")}
         >
-          {t("form.cancel")}
+          {t("cancel")}
         </Link>
       </div>
     </form>

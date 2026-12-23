@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Amount } from "@/components/Amount";
 import { Button } from "@/components/Button";
 import { CodeCells } from "@/components/CodeCells";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field, INPUT_CLASS } from "@/components/Field";
-import { Notice } from "@/components/Notice";
-import { formatAmount } from "@/lib/format";
-import { useErrorMessage } from "@/lib/useErrorMessage";
+import { formatAmount, isolate } from "@/lib/format";
 import { refusedFields, useAddPayer, type CreatedPayer, type PriceOption } from "./api";
 import { CopyLink } from "./CopyLink";
 import { textOf } from "./form";
@@ -22,7 +22,6 @@ export function AddPayer({
   onClose: () => void;
 }) {
   const { t } = useTranslation("payers");
-  const message = useErrorMessage("payers");
   const add = useAddPayer(collectionId);
   const only = prices.length === 1 ? prices[0] : undefined;
   const [price, setPrice] = useState(prices.length === 0 ? OTHER : (only?.id ?? ""));
@@ -87,7 +86,10 @@ export function AddPayer({
               {!only && <option value="">{t("add.choosePrice")}</option>}
               {prices.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {t("add.priceOption", { label: option.label, amount: formatAmount(option.amount) })}
+                  {t("add.priceOption", {
+                    label: isolate(option.label),
+                    amount: formatAmount(option.amount),
+                  })}
                 </option>
               ))}
               <option value={OTHER}>{t("add.otherAmount")}</option>
@@ -106,7 +108,7 @@ export function AddPayer({
           />
         )}
       </div>
-      {add.isError && <Notice tone="problem">{message(add.error)}</Notice>}
+      {add.isError && <ErrorNotice error={add.error} namespace="payers" />}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={add.isPending}>
           {t("add.submit")}
@@ -135,13 +137,13 @@ function Added({
   return (
     <div className="grid gap-4">
       <h3 ref={heading} tabIndex={-1} className="text-matched text-lg break-words outline-none">
-        {t("added.title", { name: payer.payer_name })}
+        {t("added.title", { name: isolate(payer.payer_name) })}
       </h3>
       <div className="grid justify-items-start gap-2">
         <p className="text-ink-soft text-sm">{t("added.code")}</p>
         <CodeCells code={payer.reference} />
         <p>
-          {t("fields.due")}: <bdi dir="ltr">{formatAmount(payer.amount_due)}</bdi> {t("currency")}
+          {t("fields.due")}: <Amount value={payer.amount_due} currency />
         </p>
       </div>
       <CopyLink url={payer.page_url} />

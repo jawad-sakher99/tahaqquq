@@ -5,7 +5,8 @@ import { Field } from "@/components/Field";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatAmount } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
-import { usePayerSearch, type RequestSummary } from "./api";
+import type { RequestSummary } from "@/lib/payments";
+import { usePayerSearch } from "./api";
 
 interface PayerSearchProps {
   inputRef: RefObject<HTMLInputElement | null>;
@@ -51,7 +52,7 @@ export function PayerSearch({ inputRef, onPick }: PayerSearchProps) {
       </p>
       {open && search.isError && <ErrorNotice error={search.error} onRetry={() => void search.refetch()} />}
       {open && results.length > 0 && (
-        <ul className="border-rule divide-rule divide-y rounded-md border">
+        <ul className="border-rule bg-surface divide-rule divide-y rounded-md border">
           {results.map((request) => (
             <li key={request.id}>
               <button

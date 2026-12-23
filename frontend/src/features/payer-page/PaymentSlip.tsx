@@ -1,11 +1,13 @@
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Amount } from "@/components/Amount";
 import { Button } from "@/components/Button";
 import { CodeCells } from "@/components/CodeCells";
 import { CopyButton } from "@/components/CopyButton";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Notice } from "@/components/Notice";
-import { formatAmount, formatDateTime } from "@/lib/format";
-import { useErrorMessage } from "@/lib/useErrorMessage";
+import { PageTitle } from "@/components/PageTitle";
+import { formatAmount, formatDateTime, isolate } from "@/lib/format";
 import { isFinished, paymentState, useClaim, type Payment, type PaymentState } from "./usePayment";
 
 const TONES: Record<PaymentState, "info" | "success" | "warning" | "problem"> = {
@@ -19,14 +21,8 @@ const TONES: Record<PaymentState, "info" | "success" | "warning" | "problem"> = 
   cancelled: "problem",
 };
 
-/** Keeps a Latin name in one piece inside an Arabic sentence, and the other way round. */
-function isolate(text: string) {
-  return `\u2068${text}\u2069`;
-}
-
 export function PaymentSlip({ payment, token }: { payment: Payment; token: string }) {
   const { t, i18n } = useTranslation("payer-page");
-  const message = useErrorMessage("payer-page");
   const claim = useClaim(token);
   const status = useRef<HTMLDivElement>(null);
 
@@ -49,9 +45,7 @@ export function PaymentSlip({ payment, token }: { payment: Payment; token: strin
   return (
     <>
       <header className="grid gap-1">
-        <h1 className="text-2xl wrap-anywhere">
-          <bdi>{payment.collection_title}</bdi>
-        </h1>
+        <PageTitle className="text-2xl">{payment.collection_title}</PageTitle>
         <p className="text-ink-soft wrap-anywhere">{t("intro", words)}</p>
       </header>
 
@@ -85,11 +79,7 @@ export function PaymentSlip({ payment, token }: { payment: Payment; token: strin
         {!finished && (
           <div className="border-rule grid gap-3 border-t-2 border-dashed p-4">
             <p className="text-sm wrap-anywhere">{t("rule", words)}</p>
-            {claim.isError && (
-              <Notice tone="problem">
-                <p>{message(claim.error)}</p>
-              </Notice>
-            )}
+            {claim.isError && <ErrorNotice error={claim.error} namespace="payer-page" />}
             {!payment.claimed_at && (
               <>
                 <p className="text-ink-soft text-sm wrap-anywhere">{t("claimHint", words)}</p>
@@ -105,18 +95,6 @@ export function PaymentSlip({ payment, token }: { payment: Payment; token: strin
   );
 }
 
-function Amount({ value }: { value: string }) {
-  const { t } = useTranslation("payer-page");
-  return (
-    <>
-      <span dir="ltr" className="tabular-nums">
-        {formatAmount(value)}
-      </span>{" "}
-      {t("currency")}
-    </>
-  );
-}
-
 function Summary({ payment }: { payment: Payment }) {
   const { t } = useTranslation("payer-page");
   const payable = payment.is_open && !isFinished(payment);
@@ -125,13 +103,13 @@ function Summary({ payment }: { payment: Payment }) {
       <div className="flex justify-between gap-4">
         <dt className="text-ink-soft">{t("summary.due")}</dt>
         <dd className="font-medium">
-          <Amount value={payment.amount_due} />
+          <Amount value={payment.amount_due} currency />
         </dd>
       </div>
       <div className="flex justify-between gap-4">
         <dt className="text-ink-soft">{t("summary.paid")}</dt>
         <dd className="font-medium">
-          <Amount value={payment.paid} />
+          <Amount value={payment.paid} currency />
         </dd>
       </div>
       {/* While paying is possible, the code is in the steps. */}
@@ -158,7 +136,7 @@ function Steps({ payment }: { payment: Payment }) {
           {t("steps.send")}
           <SlipField label={t("field.amount")} what={t("copy.amount")} value={payment.remaining}>
             <span className="text-3xl font-semibold">
-              <Amount value={payment.remaining} />
+              <Amount value={payment.remaining} currency />
             </span>
           </SlipField>
           <SlipField label={t("field.alias")} what={t("copy.alias")} value={payment.cliq_alias}>

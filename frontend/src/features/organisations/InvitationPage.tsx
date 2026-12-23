@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import { SignOutButton } from "@/components/SignOutButton";
 import { Button, buttonClass } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { api } from "@/lib/api";
 import { MY_ORGANISATIONS_KEY } from "@/lib/organisation";
 import { saveReturnPath } from "@/lib/returnPath";
 import { useSession } from "@/lib/session";
-import { Problem } from "./Problem";
 
 /** The emailed link is /invitation#token. A fragment is never sent to a server, so no log can hold it. */
 export function InvitationPage() {
@@ -30,8 +31,8 @@ export function InvitationPage() {
   const comeBack = () => saveReturnPath(`/invitation${hash}`);
 
   return (
-    <div className="grid max-w-xl justify-items-start gap-5 py-8">
-      <h1 className="text-3xl">{t("invitation.title")}</h1>
+    <div className="grid max-w-xl justify-items-start gap-6 py-6">
+      <PageTitle>{t("invitation.title")}</PageTitle>
       {!token ? (
         <Notice tone="problem">{t("invitation.noToken")}</Notice>
       ) : isLoading ? (
@@ -45,7 +46,7 @@ export function InvitationPage() {
             </bdi>
           </p>
           <p className="text-ink-soft">{t("invitation.sameEmail")}</p>
-          {accept.isError && <Problem error={accept.error} />}
+          {accept.isError && <ErrorNotice error={accept.error} namespace="organisations" />}
           <Button busy={accept.isPending} onClick={() => accept.mutate()}>
             {t("invitation.accept")}
           </Button>

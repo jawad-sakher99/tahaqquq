@@ -29,7 +29,8 @@
     "neverUsed": "Never used.",
     "revoke": "Revoke",
     "revokeQuestion": "Systems that use this key stop working at once. This cannot be undone.",
-    "revoked": "Revoked on {{date}}"
+    "revoked": "Revoked on {{date}}",
+    "revokeTitle": "Revoke this key?"
   },
   "webhooks": {
     "title": "Payment updates (webhooks)",
@@ -48,7 +49,8 @@
     "edit": "Change address",
     "save": "Save address",
     "delete": "Delete",
-    "deleteQuestion": "The address gets no more updates, and its sent updates disappear from the list below."
+    "deleteQuestion": "The address gets no more updates, and its sent updates disappear from the list below.",
+    "deleteTitle": "Delete this address?"
   },
   "deliveries": {
     "title": "Sent updates",

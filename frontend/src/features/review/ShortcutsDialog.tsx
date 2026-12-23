@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { Dialog } from "@/components/Dialog";
 import { SHORTCUTS } from "./useShortcuts";
 
 export function KeyCap({ children }: { children: string }) {
@@ -22,23 +22,9 @@ interface ShortcutsDialogProps {
 
 export function ShortcutsDialog({ enabled, onEnabledChange, onClose }: ShortcutsDialogProps) {
   const { t } = useTranslation("review");
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      aria-labelledby="review-shortcuts-title"
-      className="bg-surface text-ink backdrop:bg-ink/50 dark:backdrop:bg-paper/70 m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg p-5"
-    >
-      <h2 id="review-shortcuts-title" className="text-xl">
-        {t("shortcuts.title")}
-      </h2>
-      <p className="text-ink-soft mt-1 text-sm">{t("shortcuts.hint")}</p>
+    <Dialog title={t("shortcuts.title")} onClose={onClose}>
+      <p className="text-ink-soft text-sm">{t("shortcuts.hint")}</p>
       <dl className="divide-rule my-4 divide-y">
         {SHORTCUTS.map(({ command, cap }) => (
           <div key={command} className="flex items-center justify-between gap-4 py-2">
@@ -58,11 +44,11 @@ export function ShortcutsDialog({ enabled, onEnabledChange, onClose }: Shortcuts
         />
         {t("shortcuts.enabled")}
       </label>
-      <form method="dialog" className="mt-3">
-        <Button type="submit" variant="secondary">
-          {t("shortcuts.close")}
+      <div className="mt-3 flex justify-end">
+        <Button variant="secondary" onClick={onClose}>
+          {t("close")}
         </Button>
-      </form>
-    </dialog>
+      </div>
+    </Dialog>
   );
 }

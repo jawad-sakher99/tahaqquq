@@ -5,7 +5,7 @@ import { buttonClass } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Amount } from "@/features/reports/Amount";
+import { Amount } from "@/components/Amount";
 import { isPositive, useDashboard, type Dashboard } from "@/features/reports/api";
 import { ProgressBar } from "@/features/reports/ProgressBar";
 import { formatAmount, formatDateTime } from "@/lib/format";

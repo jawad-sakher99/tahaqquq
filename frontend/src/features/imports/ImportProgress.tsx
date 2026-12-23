@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button, buttonClass } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
+import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
 import { api } from "@/lib/api";
 import { useOrganisation } from "@/lib/organisation";
 import { ImportCounts } from "./ImportCounts";
-import { ImportError } from "./ImportError";
 import { StepHeading } from "./StepHeading";
 import { isActive, type StatementImport } from "./types";
 
@@ -24,16 +25,10 @@ export function ImportProgress({ started, onClose }: { started: StatementImport;
   return (
     <section className="grid gap-4">
       <StepHeading>{t("result.title")}</StepHeading>
-      {progress.isError && <ImportError error={progress.error} onRetry={() => void progress.refetch()} />}
-      {isActive(item) && (
-        <p role="status" className="text-ink-soft flex items-center gap-3">
-          <span
-            className="border-rule border-t-carbon size-5 animate-spin rounded-full border-2"
-            aria-hidden
-          />
-          {t(item.status === "queued" ? "result.queued" : "result.running")}
-        </p>
+      {progress.isError && (
+        <ErrorNotice namespace="imports" error={progress.error} onRetry={() => void progress.refetch()} />
       )}
+      {isActive(item) && <Loading label={t(item.status === "queued" ? "result.queued" : "result.running")} />}
       {item.status === "done" && (
         <>
           <Notice tone="success">{t("result.done", { count: item.imported_rows })}</Notice>

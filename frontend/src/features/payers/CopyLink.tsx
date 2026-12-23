@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { INPUT_CLASS } from "@/components/Field";
+import { copyText } from "@/lib/clipboard";
 import { cx } from "@/lib/cx";
 
 export function CopyLink({ url }: { url: string }) {
@@ -11,13 +12,9 @@ export function CopyLink({ url }: { url: string }) {
   const [result, setResult] = useState<"copied" | "copyFailed" | null>(null);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setResult("copied");
-    } catch {
-      input.current?.select(); // The browser refused, so leave the link ready to copy by hand.
-      setResult("copyFailed");
-    }
+    const copied = await copyText(url);
+    if (!copied) input.current?.select(); // Ready to copy by hand.
+    setResult(copied ? "copied" : "copyFailed");
   }
 
   return (

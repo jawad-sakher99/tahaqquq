@@ -1,12 +1,11 @@
 import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
-import { Notice } from "@/components/Notice";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import {
   SCOPE_LABELS,
   SCOPES,
@@ -16,7 +15,6 @@ import {
   type ApiKey,
   type Scope,
 } from "./api";
-import { Confirm } from "./Confirm";
 import { SecretOnce } from "./SecretOnce";
 
 export function ApiKeys() {
@@ -47,7 +45,6 @@ export function ApiKeys() {
 
 function NewKey() {
   const { t } = useTranslation("integrations");
-  const message = useErrorMessage("integrations");
   const create = useCreateApiKey();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<readonly Scope[]>(SCOPES);
@@ -90,7 +87,7 @@ function NewKey() {
           </label>
         ))}
       </fieldset>
-      {create.isError && <Notice tone="problem">{message(create.error)}</Notice>}
+      {create.isError && <ErrorNotice error={create.error} namespace="integrations" />}
       <Button
         type="submit"
         className="justify-self-start"
@@ -105,13 +102,13 @@ function NewKey() {
 
 function KeyRow({ apiKey }: { apiKey: ApiKey }) {
   const { t, i18n } = useTranslation("integrations");
-  const message = useErrorMessage("integrations");
   const revoke = useRevokeApiKey();
+  const [asking, setAsking] = useState(false);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4">
       <div className="grid min-w-0 gap-1">
         <p className="flex flex-wrap items-baseline gap-x-3">
-          <span className="font-semibold break-words">{apiKey.name}</span>
+          <bdi className="font-semibold break-words">{apiKey.name}</bdi>
           <bdi dir="ltr" className="text-ink-soft text-sm">
             tq_{apiKey.prefix}_…
           </bdi>
@@ -131,18 +128,32 @@ function KeyRow({ apiKey }: { apiKey: ApiKey }) {
           {t("keys.revoked", { date: formatDate(apiKey.revoked_at, i18n.language) })}
         </p>
       ) : (
-        <Confirm
-          action={t("keys.revoke")}
-          what={apiKey.name}
-          question={t("keys.revokeQuestion")}
-          busy={revoke.isPending}
-          onConfirm={() => revoke.mutate(apiKey.id)}
-        />
+        <Button
+          variant="danger"
+          onClick={() => {
+            revoke.reset();
+            setAsking(true);
+          }}
+        >
+          {t("keys.revoke")}
+          <span className="sr-only"> {apiKey.name}</span>
+        </Button>
       )}
-      {revoke.isError && (
-        <div className="basis-full">
-          <Notice tone="problem">{message(revoke.error)}</Notice>
-        </div>
+      {asking && (
+        <ConfirmDialog
+          namespace="integrations"
+          title={t("keys.revokeTitle")}
+          action={t("keys.revoke")}
+          busy={revoke.isPending}
+          error={revoke.error}
+          onConfirm={() => revoke.mutate(apiKey.id, { onSuccess: () => setAsking(false) })}
+          onClose={() => setAsking(false)}
+        >
+          <p className="font-medium wrap-anywhere">
+            <bdi>{apiKey.name}</bdi>
+          </p>
+          <p>{t("keys.revokeQuestion")}</p>
+        </ConfirmDialog>
       )}
     </li>
   );

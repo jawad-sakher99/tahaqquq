@@ -7,11 +7,11 @@ import { Button, buttonClass } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
+import { PageTitle } from "@/components/PageTitle";
 import { api } from "@/lib/api";
 import { MY_ORGANISATIONS_KEY, useMyOrganisations, type OrganisationSummary } from "@/lib/organisation";
 import { clearReturnPath, readReturnPath } from "@/lib/returnPath";
 import { useSession } from "@/lib/session";
-import { Problem } from "./Problem";
 
 /** /app, where sign-in ends: back to the page the person wanted, or into their organisation. */
 export function ChooseOrganisation() {
@@ -30,14 +30,14 @@ export function ChooseOrganisation() {
   if (others.length === 0) return <Navigate to={`/app/${first.id}`} replace />;
 
   return (
-    <div className="grid max-w-xl gap-6 py-8">
-      <h1 className="text-3xl">{t("choose.title")}</h1>
-      <ul className="border-rule divide-rule divide-y border-y">
+    <div className="grid max-w-xl gap-6 py-6">
+      <PageTitle>{t("choose.title")}</PageTitle>
+      <ul className="border-rule bg-surface divide-rule divide-y rounded-md border">
         {organisations.data.map((organisation) => (
           <li key={organisation.id}>
             <Link
               to={`/app/${organisation.id}`}
-              className="hover:bg-carbon-wash flex min-h-14 flex-wrap items-center justify-between gap-x-4 px-2 py-3"
+              className="hover:bg-carbon-wash flex min-h-14 flex-wrap items-center justify-between gap-x-4 px-4 py-3"
             >
               <bdi className="min-w-0 font-medium break-words">{organisation.name}</bdi>
               <span className="text-ink-soft text-sm">{t(`roles.${organisation.role}`)}</span>
@@ -71,9 +71,9 @@ export function NewOrganisation() {
   };
 
   return (
-    <div className="grid max-w-xl gap-6 py-8">
+    <div className="grid max-w-xl gap-6 py-6">
       <div className="grid gap-2">
-        <h1 className="text-3xl">{t("new.title")}</h1>
+        <PageTitle>{t("new.title")}</PageTitle>
         <p className="text-ink-soft">{t("new.intro")}</p>
       </div>
       <form onSubmit={submit} className="grid gap-4">
@@ -87,7 +87,7 @@ export function NewOrganisation() {
           autoComplete="organization"
           required
         />
-        {create.isError && <Problem error={create.error} />}
+        {create.isError && <ErrorNotice error={create.error} namespace="organisations" />}
         <Button type="submit" busy={create.isPending} className="justify-self-start">
           {t("new.submit")}
         </Button>

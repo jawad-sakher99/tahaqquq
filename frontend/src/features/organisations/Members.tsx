@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { MY_ORGANISATIONS_KEY, useOrganisation, type Role } from "@/lib/organisation";
 import { useSession } from "@/lib/session";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { RoleSelect } from "./RoleSelect";
 
 interface Member {
@@ -109,6 +109,7 @@ function ChangeRole({ member, onClose }: { member: Member; onClose: () => void }
   });
   return (
     <ConfirmDialog
+      namespace="organisations"
       title={t("members.changeRole")}
       action={t("members.saveRole")}
       variant="primary"
@@ -140,6 +141,7 @@ function RemoveMember({ member, onClose }: { member: Member; onClose: () => void
   });
   return (
     <ConfirmDialog
+      namespace="organisations"
       title={t("members.removeTitle")}
       action={t("members.remove")}
       busy={remove.isPending}

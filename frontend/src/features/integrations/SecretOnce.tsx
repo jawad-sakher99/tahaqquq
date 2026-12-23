@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { INPUT_CLASS } from "@/components/Field";
+import { focusContent } from "@/components/MainContent";
+import { copyText } from "@/lib/clipboard";
 import { cx } from "@/lib/cx";
 
 /** A secret the server will not show again. It stays until the person says it is saved. */
@@ -11,12 +13,7 @@ export function SecretOnce({ label, value, onDone }: { label: string; value: str
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
 
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopy("copied");
-    } catch {
-      setCopy("failed");
-    }
+    setCopy((await copyText(value)) ? "copied" : "failed");
   }
 
   return (
@@ -41,7 +38,14 @@ export function SecretOnce({ label, value, onDone }: { label: string; value: str
         <Button variant="secondary" onClick={() => void handleCopy()}>
           {t(copy === "copied" ? "secret.copied" : "secret.copy")}
         </Button>
-        <Button onClick={onDone}>{t("secret.done")}</Button>
+        <Button
+          onClick={() => {
+            onDone();
+            focusContent(); // This button is gone with the secret.
+          }}
+        >
+          {t("secret.done")}
+        </Button>
       </div>
       <p role="status" className={copy === "failed" ? "text-problem text-sm" : "sr-only"}>
         {copy === "copied" && t("secret.copied")}

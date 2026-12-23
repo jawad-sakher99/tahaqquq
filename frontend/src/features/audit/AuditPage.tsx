@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { Button } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
+import { MoreButton } from "@/components/MoreButton";
+import { PageTitle } from "@/components/PageTitle";
 import { useOrganisation } from "@/lib/organisation";
 import { FILTERS, useAuditEvents, type Filter } from "./api";
 import { AuditFilters } from "./AuditFilters";
@@ -31,16 +32,18 @@ export function AuditPage() {
     });
 
   return (
-    <div className="grid gap-8 py-6">
+    <div className="grid gap-8">
       <header className="grid gap-4">
-        <h1 className="text-3xl">{t("title")}</h1>
+        <PageTitle>{t("title")}</PageTitle>
         <p className="text-ink-soft max-w-prose">{t("intro")}</p>
         <ChainCheck key={id} organisationId={id} />
       </header>
       <AuditFilters filters={filters} onChange={setFilter} onClear={() => setParams({})} />
       {events.isPending && <Loading />}
       {events.isSuccess && items.length === 0 && (
-        <p className="text-ink-soft py-8">{t(Object.keys(filters).length > 0 ? "emptyFiltered" : "empty")}</p>
+        <p role="status" className="text-ink-soft py-4">
+          {t(Object.keys(filters).length > 0 ? "emptyFiltered" : "empty")}
+        </p>
       )}
       {items.length > 0 && (
         <ol aria-label={t("title")} className="border-rule border-t">
@@ -55,16 +58,7 @@ export function AuditPage() {
           onRetry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())}
         />
       )}
-      {events.hasNextPage && !events.isError && (
-        <Button
-          variant="secondary"
-          className="justify-self-center"
-          busy={events.isFetchingNextPage}
-          onClick={() => void events.fetchNextPage()}
-        >
-          {t("older")}
-        </Button>
-      )}
+      {!events.isError && <MoreButton list={events} label={t("older")} />}
     </div>
   );
 }

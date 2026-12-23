@@ -1,21 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useOrganisation } from "@/lib/organisation";
-
-export type PaymentStatus = "unpaid" | "partial" | "paid" | "overpaid" | "refunded" | "cancelled";
-
-export interface RequestSummary {
-  id: string;
-  reference: string;
-  payer_name: string;
-  collection_id: string;
-  collection_title: string;
-  amount_due: string;
-  paid: string;
-  remaining: string;
-  status: PaymentStatus;
-  claimed_at: string | null;
-}
+import type { PaymentStatus, RequestSummary } from "@/lib/payments";
 
 /** expected = collected + outstanding - overpaid */
 export interface Totals {

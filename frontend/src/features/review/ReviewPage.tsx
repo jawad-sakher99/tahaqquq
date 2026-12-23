@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { Button } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
-import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
+import { Tabs } from "@/components/Tabs";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import { REVIEW_STATES, useReviewCounts, useReviewQueue, type ReviewState } from "./api";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TransferList } from "./TransferList";
@@ -25,8 +26,8 @@ export function ReviewPage() {
   const organisation = useOrganisation();
   if (organisation.can("review")) return <ReviewQueue organisationId={organisation.id} />;
   return (
-    <div className="grid gap-5">
-      <h1 className="text-2xl">{t("title")}</h1>
+    <div className="grid gap-6">
+      <PageTitle>{t("title")}</PageTitle>
       <p className="text-ink-soft max-w-prose">{t("notAllowed")}</p>
     </div>
   );
@@ -34,7 +35,6 @@ export function ReviewPage() {
 
 function ReviewQueue({ organisationId }: { organisationId: string }) {
   const { t } = useTranslation("review");
-  const errorMessage = useErrorMessage("review");
   const [params, setParams] = useSearchParams();
   const state = REVIEW_STATES.find((name) => name === params.get("state")) ?? "suggested";
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -109,41 +109,27 @@ function ReviewQueue({ organisationId }: { organisationId: string }) {
   const { outcome } = actions;
   // Loading from the top also replaces a page marker that the server no longer accepts.
   const failure = queue.isError && (
-    <Notice tone="problem">
-      <p>{errorMessage(queue.error)}</p>
-      <Button variant="danger" className="mt-3" onClick={() => void queue.refetch()}>
-        {t("common:retry")}
-      </Button>
-    </Notice>
+    <ErrorNotice error={queue.error} namespace="review" onRetry={() => void queue.refetch()} />
   );
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl">{t("title")}</h1>
+        <PageTitle>{t("title")}</PageTitle>
         <Button variant="quiet" onClick={() => setHelpOpen(true)}>
           {t("shortcuts.title")}
         </Button>
       </header>
 
-      <nav aria-label={t("tabs")} className="border-rule flex gap-1 overflow-x-auto border-b">
-        {REVIEW_STATES.map((name) => (
-          <Link
-            key={name}
-            to={{ search: `?state=${name}` }}
-            aria-current={name === state ? "page" : undefined}
-            className={cx(
-              "flex min-h-11 items-center gap-2 border-b-4 px-3 py-2 whitespace-nowrap -outline-offset-2",
-              name === state
-                ? "border-carbon text-carbon font-semibold"
-                : "text-ink-soft hover:text-ink border-transparent",
-            )}
-          >
-            {t(`states.${name}`)}
-            {counts.data && <span className="tabular-nums">{counts.data[name]}</span>}
-          </Link>
-        ))}
-      </nav>
+      <Tabs
+        label={t("tabs")}
+        tabs={REVIEW_STATES.map((name) => ({
+          to: `?state=${name}`,
+          label: t(`states.${name}`),
+          current: name === state,
+          count: counts.data?.[name],
+        }))}
+      />
 
       <div aria-live="polite" className="empty:hidden">
         {outcome && (

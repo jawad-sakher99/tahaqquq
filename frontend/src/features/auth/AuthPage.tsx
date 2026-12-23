@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { PageTitle } from "@/components/PageTitle";
 
 interface AuthPageProps {
   title: string;
@@ -15,11 +16,11 @@ export function AuthPage({ title, intro, announce = false, children }: AuthPageP
     if (announce) heading.current?.focus();
   }, [announce]);
   return (
-    <section className="grid max-w-md gap-6 py-8 md:py-12">
+    <section className="grid max-w-md gap-6 py-6">
       <div className="grid gap-2">
-        <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none">
+        <PageTitle ref={heading} tabIndex={-1} className="text-3xl outline-none">
           {title}
-        </h1>
+        </PageTitle>
         {intro && <p className="text-ink-soft">{intro}</p>}
       </div>
       {children}
@@ -27,9 +28,12 @@ export function AuthPage({ title, intro, announce = false, children }: AuthPageP
   );
 }
 
+const TEXT_LINK =
+  "text-carbon inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-4";
+
 export function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-carbon rounded-sm font-medium underline underline-offset-4">
+    <Link to={to} className={TEXT_LINK}>
       {children}
     </Link>
   );

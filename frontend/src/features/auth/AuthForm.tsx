@@ -1,9 +1,8 @@
 import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
-import { Notice } from "@/components/Notice";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD = 128;
@@ -19,7 +18,6 @@ interface AuthFormProps {
 
 export function AuthForm({ email = false, password, submitLabel, busy, error, onSubmit }: AuthFormProps) {
   const { t } = useTranslation("auth");
-  const message = useErrorMessage("auth");
   const [invalid, setInvalid] = useState<{ email?: string; password?: string }>({});
   const [visible, setVisible] = useState(false);
 
@@ -83,11 +81,7 @@ export function AuthForm({ email = false, password, submitLabel, busy, error, on
           </label>
         </div>
       )}
-      {error ? (
-        <Notice tone="problem">
-          <p>{message(error)}</p>
-        </Notice>
-      ) : null}
+      {error != null && <ErrorNotice error={error} namespace="auth" />}
       <Button type="submit" busy={busy}>
         {submitLabel}
       </Button>
