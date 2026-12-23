@@ -102,9 +102,11 @@ def upload(session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID, con
         layout = _find_layout(session, organisation_id, rows)
         if layout:
             layout_profile, mapping = layout
-            # The user already chose a format for this layout. Ask again only if the dates say otherwise.
+            date_ambiguous = False  # the user already chose the format for this layout
             detected = date_format_of(rows, mapping.header_row, mapping.date)
-            date_ambiguous = detected not in (None, mapping.date_format)
+            if detected and detected != mapping.date_format:
+                # The bank changed its dates. Without the layout, a person checks the columns again.
+                layout_profile, mapping = None, mapping.model_copy(update={"date_format": detected})
         if mapping:
             check_row_count(rows, mapping.header_row)
     except FileProblem as problem:

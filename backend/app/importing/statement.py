@@ -2,8 +2,8 @@
 
 A fingerprint covers what identifies the row plus its count among equal rows of the file:
 
-- With a bank reference: reference, day, amount and direction. Sender and note are left out, because banks cut or
-  reword them. Day and amount are in, because some banks give one reference to several movements (a transfer and
+- With a bank reference (it has a digit other than 0): reference, day, amount and direction. Sender and note are
+  left out, because banks cut or reword them. Day and amount are in, because some banks give one reference to several movements (a transfer and
   its fee, a standing order every month). Without them, the second movement would vanish as a "duplicate".
 - Without one: date (with the time, if there is one), amount, direction, sender and note.
 
@@ -118,8 +118,8 @@ def _read_row(row: Row, mapping: Mapping, seen: Counter[str]) -> StatementRow:
     )
     if max(len(sender), len(note), len(reference)) > MAX_CELL:
         raise _Bad("text_too_long")
-    if not reference.strip("0-./ "):
-        # "-" or "000" stands for "no reference".
+    if not any(unicodedata.digit(character, 0) for character in reference):
+        # "-", "000" or "TRANSFER" stands on many rows, so it cannot tell one transfer from another.
         reference = ""
 
     if reference:
