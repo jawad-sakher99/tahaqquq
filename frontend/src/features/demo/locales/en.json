@@ -1,0 +1,29 @@
+{
+  "banner": {
+    "title": "Demo data only.",
+    "body": "Every payer and transfer is invented, other visitors see your changes, and everything resets every day. Do not send money."
+  },
+  "signIn": {
+    "title": "Try the demo",
+    "intro": "You need no account. You open a shared sample organisation as its treasurer.",
+    "action": "Open the demo"
+  },
+  "statements": {
+    "title": "Import a sample statement",
+    "intro": "The demo does not accept your own files, so a real bank statement can never end up here. Choose one of these instead.",
+    "choose": "Use this statement",
+    "empty": "The demo is being prepared. Reload the page in a minute.",
+    "english": {
+      "title": "Statement in English",
+      "body": "One amount column. It has two transfers with a code, one without, one that is unrelated, and one that was already imported."
+    },
+    "arabic": {
+      "title": "Statement in Arabic",
+      "body": "Arabic digits, with money in and money out in two columns. It has a transfer with a code, one with the wrong amount, and one without a code."
+    }
+  },
+  "errors": {
+    "demo_not_ready": "The demo is being prepared. Try again in a minute.",
+    "rate_limited": "The demo was opened too often from your network. Try again in an hour."
+  }
+}

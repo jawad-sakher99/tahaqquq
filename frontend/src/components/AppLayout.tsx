@@ -11,6 +11,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router";
+import { DemoBanner } from "@/features/demo/DemoBanner";
 import { cx } from "@/lib/cx";
 import { features } from "@/lib/navigation";
 import {
@@ -76,6 +77,7 @@ export function AppLayout() {
   }
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
+      <DemoBanner />
       {organisations.isPending ? (
         <Loading />
       ) : organisations.isError ? (
@@ -174,6 +176,7 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 outline-none sm:px-8 lg:pt-8"
       >
+        <DemoBanner />
         <Outlet />
       </main>
       <ScrollRestoration />
