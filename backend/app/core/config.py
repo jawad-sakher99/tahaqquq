@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # Where people open the web app. Used in emailed links and to check the origin of WebSockets.
     public_url: str = "http://localhost:25173"
     cookie_secure: bool = True
+    # Proxies in front of the API that add to X-Forwarded-For. 0 ignores the header, because anyone can send it.
+    trusted_proxy_count: Annotated[int, Field(ge=0)] = 0
 
     smtp_host: str = "localhost"
     smtp_port: int = 21025
