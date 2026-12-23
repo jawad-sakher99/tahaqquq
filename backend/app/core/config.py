@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from pydantic import BeforeValidator, Field, SecretStr, model_validator
@@ -27,6 +28,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     # Proxies in front of the API that add to X-Forwarded-For. 0 ignores the header, because anyone can send it.
     trusted_proxy_count: Annotated[int, Field(ge=0)] = 0
+    # Folder of the built web app, for hosting with a single service. Unset: nginx serves it.
+    static_dir: Path | None = None
 
     smtp_host: str = "localhost"
     smtp_port: int = 21025

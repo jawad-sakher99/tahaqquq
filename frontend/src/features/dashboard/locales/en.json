@@ -1,0 +1,43 @@
+{
+  "nav": "Overview",
+  "owe_one": "1 payment of {{amount}} JOD is still owed",
+  "owe_other": "{{count}} payments are still owed, {{amount}} JOD in total",
+  "allPaid": "Everyone has paid",
+  "collected": "{{collected}} JOD collected of {{expected}} JOD expected",
+  "asOf": "Based on the statement imported on {{date}}.",
+  "empty": {
+    "title": "Start with a collection",
+    "body": "Create a collection, add the people who should pay, and this page shows who has not paid yet.",
+    "viewer": "When your team adds a collection and its payers, this page shows who has not paid yet.",
+    "action": "Go to collections"
+  },
+  "needs": {
+    "title": "Needs you now",
+    "nothing": "Nothing is waiting for you.",
+    "importFailed": "The last statement import failed, so its transfers are missing here.",
+    "openImports": "Open imports",
+    "noImport": "No bank statement has been imported, so no payment can be confirmed yet.",
+    "import": "Import a statement",
+    "suggested_one": "1 transfer has a suggested payer",
+    "suggested_other": "{{count}} transfers have suggested payers",
+    "review": "Review",
+    "unmatched_one": "1 transfer matches nobody",
+    "unmatched_other": "{{count}} transfers match nobody",
+    "findPayer": "Find the payer",
+    "claimed_one": "1 payer says they paid, but the money is not confirmed from a statement",
+    "claimed_other": "{{count}} payers say they paid, but the money is not confirmed from a statement",
+    "importNewer": "Import a newer statement",
+    "overpaid_one": "1 payer paid {{amount}} JOD too much",
+    "overpaid_other": "{{count}} payers paid too much, {{amount}} JOD in total",
+    "cancelled": "{{amount}} JOD was paid on cancelled requests",
+    "openReports": "Open reports"
+  },
+  "owing": {
+    "title": "Who has not paid",
+    "more_one": "See 1 more",
+    "more_other": "See {{count}} more"
+  },
+  "collections": {
+    "title": "By collection"
+  }
+}

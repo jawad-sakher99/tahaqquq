@@ -10,6 +10,8 @@
   "closeName": "Close {{name}}",
   "manage": "Manage",
   "manageName": "Manage {{name}}",
+  "history": "Payments",
+  "historyName": "Payments of {{name}}",
   "paid": "Paid",
   "closedNote": "This collection is closed. Open it again to add payers.",
   "status": {

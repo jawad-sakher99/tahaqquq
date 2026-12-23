@@ -4,6 +4,7 @@ import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PaymentHistory } from "@/features/review/PaymentHistory";
 import { formatAmount } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
 import { useErrorMessage } from "@/lib/useErrorMessage";
@@ -61,31 +62,36 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
         <div className="self-center md:self-start">
           <StatusBadge status={payer.status} claimed={payer.claimed_at !== null} />
         </div>
-        {manageable && (
-          <Button
-            ref={toggle}
-            variant="quiet"
-            className="justify-self-end md:-my-2"
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={t(open ? "closeName" : "manageName", { name: payer.payer_name })}
-            onClick={() => setOpen(!open)}
-          >
-            {t(open ? "close" : "manage")}
-          </Button>
-        )}
+        <Button
+          ref={toggle}
+          variant="quiet"
+          className="justify-self-end md:-my-2"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={t(open ? "closeName" : manageable ? "manageName" : "historyName", {
+            name: payer.payer_name,
+          })}
+          onClick={() => setOpen(!open)}
+        >
+          {t(open ? "close" : manageable ? "manage" : "history")}
+        </Button>
       </div>
-      {manageable && open && (
+      {open && (
         <div id={panelId} className="border-rule grid gap-6 border-t border-dashed pt-4">
-          <EditForm
-            payer={payer}
-            onSaved={() => {
-              setOpen(false);
-              toggle.current?.focus(); // The form that had the focus is gone.
-            }}
-          />
-          <ReplaceLink payer={payer} />
-          <CancelRequest payer={payer} />
+          <PaymentHistory requestId={payer.id} />
+          {manageable && (
+            <>
+              <EditForm
+                payer={payer}
+                onSaved={() => {
+                  setOpen(false);
+                  toggle.current?.focus(); // The form that had the focus is gone.
+                }}
+              />
+              <ReplaceLink payer={payer} />
+              <CancelRequest payer={payer} />
+            </>
+          )}
         </div>
       )}
     </li>
