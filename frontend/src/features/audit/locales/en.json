@@ -51,12 +51,13 @@
       "updated": "The organisation's settings were changed"
     },
     "member": {
+      "joined": "Someone accepted an invitation and joined",
+      "left": "A member left",
       "role_changed": "A member's role was changed",
       "removed": "A member was removed"
     },
     "invitation": {
       "created": "Someone was invited",
-      "accepted": "An invitation was accepted",
       "revoked": "An invitation was withdrawn"
     },
     "collection": {
@@ -64,14 +65,16 @@
       "updated": "A collection was edited",
       "opened": "A collection was opened",
       "closed": "A collection was closed",
-      "personal_data_deleted": "A collection's personal data was deleted"
+      "personal_data_deleted": "A collection's personal data was deleted",
+      "personal_data_exported": "A collection's personal data was exported"
     },
     "payment_request": {
       "created": "A payer was added",
       "imported": "Payers were added from a file",
       "updated": "A payer's request was edited",
       "cancelled": "A payer's request was cancelled",
-      "link_replaced": "A payer got a new private link"
+      "link_replaced": "A payer got a new private link",
+      "claimed": "A payer said they have paid"
     },
     "import": {
       "started": "A statement import was started",
@@ -108,10 +111,13 @@
     "amount_due": "Amount due",
     "auto_confirm": "Automatic confirmation",
     "bad_rows": "Unreadable rows",
+    "changed": "Changed details",
+    "claimed_at": "Payer said they paid",
     "cliq_alias": "CliQ alias",
     "closes_at": "Closes",
     "collection_id": "Collection ID",
     "count": "Count",
+    "dismissed": "Set aside",
     "duplicate_rows": "Rows already imported",
     "events": "Events",
     "expires_at": "Expires",
@@ -119,18 +125,22 @@
     "imported_rows": "Imported rows",
     "name": "Name",
     "opens_at": "Opens",
+    "payers": "Payers",
     "price_option_id": "Price option ID",
     "price_options": "Prices",
     "reference": "Reference code",
     "request_id": "Payment request ID",
+    "reversed": "Undone",
     "role": "Role",
     "rule": "Matching rule",
     "scopes": "Scopes",
     "source": "Confirmed by",
     "status": "Status",
     "title": "Title",
+    "total_due": "Total due",
     "total_rows": "Rows in the file",
     "transaction_id": "Transfer ID",
+    "transactions": "Transfers",
     "user_id": "Person ID"
   },
   "values": {
