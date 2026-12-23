@@ -1,6 +1,22 @@
 from fastapi import APIRouter
 
-from app.api import api_keys, audit, auth, collections, health, imports, invitations, live, organisations, payment_requests, public_payments, reports, review, v1, webhooks
+from app.api import (
+    api_keys,
+    audit,
+    auth,
+    collections,
+    health,
+    imports,
+    invitations,
+    live,
+    organisations,
+    payment_requests,
+    public_payments,
+    reports,
+    review,
+    v1,
+    webhooks,
+)
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
