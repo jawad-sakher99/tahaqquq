@@ -1,0 +1,120 @@
+# promtool test rules infra/observability/prometheus/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: a stopped worker fires the queue alert once, after two minutes
+    interval: 15s
+    input_series:
+      # The API keeps reporting the queue. The worker's copy ends when it stops.
+      - { series: 'tahaqquq_queue_oldest_due_seconds{job="api",instance="api:9464"}', values: "0+15x20" }
+      - { series: 'tahaqquq_queue_oldest_due_seconds{job="worker",instance="worker:9464"}', values: "0 _x19" }
+      - { series: 'up{job="worker",instance="worker:9464"}', values: "1 0x19" }
+    alert_rule_test:
+      - { eval_time: 2m, alertname: QueueStalled, exp_alerts: [] }
+      - eval_time: 2m15s
+        alertname: QueueStalled
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Jobs are waiting and nothing picks them up
+              description: The oldest due job has waited 2m 15s. The worker is stopped, stuck or overloaded.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#queuestalled
+      - eval_time: 2m15s
+        alertname: WorkerDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The worker is down
+              description: Prometheus has not reached any worker for 1 minute. Imports, matching and webhooks are not running.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#workerdown
+
+  - name: a healthy system fires nothing
+    interval: 15s
+    input_series:
+      - { series: 'up{job="api",instance="api:9464"}', values: "1x80" }
+      - { series: 'up{job="worker",instance="worker:9464"}', values: "1x80" }
+      - { series: 'tahaqquq_database_up{job="api"}', values: "1x80" }
+      - { series: 'tahaqquq_queue_oldest_due_seconds{job="api"}', values: "0 5 0 20x77" }
+      - { series: 'tahaqquq_queue_jobs{job="api",status="dead"}', values: "0x80" }
+      - { series: 'tahaqquq_http_requests_total{method="GET",route="/api/x",status="2xx"}', values: "0+100x80" }
+      - { series: 'tahaqquq_http_requests_total{method="GET",route="/api/x",status="5xx"}', values: "0+1x80" }
+      # A failing readiness check is not a failed user request.
+      - { series: 'tahaqquq_http_requests_total{method="GET",route="/api/health/ready",status="5xx"}', values: "0+100x80" }
+      - { series: 'tahaqquq_http_request_duration_seconds_bucket{route="/api/x",le="0.5"}', values: "0+100x80" }
+      - { series: 'tahaqquq_http_request_duration_seconds_bucket{route="/api/x",le="+Inf"}', values: "0+100x80" }
+      - { series: 'tahaqquq_webhook_deliveries_total{result="delivered"}', values: "0+5x80" }
+      - { series: 'tahaqquq_webhook_deliveries_total{result="retry"}', values: "0+1x80" }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: ApiDown, exp_alerts: [] }
+      - { eval_time: 20m, alertname: WorkerDown, exp_alerts: [] }
+      - { eval_time: 20m, alertname: DatabaseUnreachable, exp_alerts: [] }
+      - { eval_time: 20m, alertname: QueueStalled, exp_alerts: [] }
+      - { eval_time: 20m, alertname: DeadJobs, exp_alerts: [] }
+      - { eval_time: 20m, alertname: ApiErrors, exp_alerts: [] }
+      - { eval_time: 20m, alertname: ApiSlow, exp_alerts: [] }
+      - { eval_time: 20m, alertname: WebhooksFailing, exp_alerts: [] }
+
+  - name: every other alert fires when it should
+    interval: 15s
+    input_series:
+      - { series: 'up{job="api",instance="api:9464"}', values: "0x80" }
+      - { series: 'tahaqquq_database_up{job="worker"}', values: "0x80" }
+      - { series: 'tahaqquq_queue_jobs{job="worker",status="dead"}', values: "3x80" }
+      - { series: 'tahaqquq_http_requests_total{method="GET",route="/api/x",status="2xx"}', values: "0+15x80" }
+      - { series: 'tahaqquq_http_requests_total{method="GET",route="/api/x",status="5xx"}', values: "0+15x80" }
+      - { series: 'tahaqquq_http_request_duration_seconds_bucket{route="/api/x",le="1"}', values: "0x80" }
+      - { series: 'tahaqquq_http_request_duration_seconds_bucket{route="/api/x",le="2.5"}', values: "0+15x80" }
+      - { series: 'tahaqquq_http_request_duration_seconds_bucket{route="/api/x",le="+Inf"}', values: "0+15x80" }
+      - { series: 'tahaqquq_webhook_deliveries_total{result="delivered"}', values: "0x80" }
+      - { series: 'tahaqquq_webhook_deliveries_total{result="failed"}', values: "0+1x80" }
+    alert_rule_test:
+      - { eval_time: 30s, alertname: ApiDown, exp_alerts: [] }
+      - eval_time: 20m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The API is down
+              description: Prometheus has not reached any API process for 1 minute. Nobody can use Tahaqquq.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apidown
+      - eval_time: 20m
+        alertname: DatabaseUnreachable
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The job queue cannot be read from the database
+              description: Queue numbers have been missing for 1 minute, so QueueStalled and DeadJobs cannot fire either.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#databaseunreachable
+      - eval_time: 20m
+        alertname: DeadJobs
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Some jobs failed every retry
+              description: "Dead jobs: 3. Their work is not done and will not be retried without help."
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#deadjobs
+      - eval_time: 20m
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: The API is failing requests
+              description: 50% of requests ended in a server error over the last 5 minutes.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apierrors
+      - eval_time: 20m
+        alertname: ApiSlow
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: The API is slow
+              description: 95% of requests finish within 2.425s. The limit is 1 second.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apislow
+      - eval_time: 20m
+        alertname: WebhooksFailing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Most webhook deliveries are failing
+              description: More than half of the webhook attempts in the last 15 minutes failed. Other systems are missing payment changes.
+              runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#webhooksfailing
