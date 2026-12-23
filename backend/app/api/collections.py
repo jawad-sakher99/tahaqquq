@@ -2,21 +2,22 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Member, require
 from app.core.db import SessionDep
 from app.core.money import Money, format_money
 from app.core.permissions import Permission
 from app.models.collections import CollectionStatus
-from app.services import collections
+from app.services import collections, retention
 from app.services.collections import CollectionInput, CollectionView
 
 router = APIRouter(prefix="/organisations/{organisation_id}/collections", tags=["collections"])
 
 Viewer = Annotated[Member, Depends(require(Permission.VIEW))]
 Manager = Annotated[Member, Depends(require(Permission.MANAGE_COLLECTIONS))]
+DataOwner = Annotated[Member, Depends(require(Permission.MANAGE_ORGANISATION))]
 
 
 class PriceOptionOut(BaseModel):
@@ -50,6 +51,10 @@ class CollectionOut(BaseModel):
 class CollectionPage(BaseModel):
     items: list[CollectionOut]
     next_cursor: uuid.UUID | None
+
+
+class DeletePersonalData(BaseModel):
+    title: str = Field(max_length=200)
 
 
 def _out(view: CollectionView) -> CollectionOut:
@@ -113,3 +118,23 @@ def open_collection(member: Manager, session: SessionDep, collection_id: uuid.UU
 @router.post("/{collection_id}/close")
 def close_collection(member: Manager, session: SessionDep, collection_id: uuid.UUID) -> CollectionOut:
     return _out(collections.close_collection(session, member.organisation_id, member.user_id, collection_id))
+
+
+@router.get("/{collection_id}/personal-data", response_class=Response)
+def export_personal_data(member: DataOwner, session: SessionDep, collection_id: uuid.UUID) -> Response:
+    content = retention.export_personal_data(session, member.organisation_id, member.user_id, collection_id)
+    return Response(
+        content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="collection-{collection_id}.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/{collection_id}/delete-personal-data", status_code=204)
+def delete_personal_data(
+    member: DataOwner, session: SessionDep, collection_id: uuid.UUID, data: DeletePersonalData
+) -> None:
+    retention.delete_personal_data(session, member.organisation_id, member.user_id, collection_id, data.title)
