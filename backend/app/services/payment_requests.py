@@ -112,7 +112,7 @@ def create_request(
 
     Without an amount the price option gives it. With both, the amount wins, for a discount.
     """
-    _check_open_for_payers(collection)
+    _lock_for_new_payers(session, collection)
     if price_option_id:
         option = session.scalar(
             select(PriceOption).where(
@@ -156,7 +156,7 @@ def import_requests(
     session: Session, *, collection: Collection, content: bytes, actor_id: uuid.UUID
 ) -> tuple[list[tuple[dict[str, Any], str]], list[str]]:
     """Adds every payer of a CSV file or none. Returns (row, page token) pairs and the columns it did not use."""
-    _check_open_for_payers(collection)
+    _lock_for_new_payers(session, collection)
     options = session.scalars(
         select(PriceOption).where(
             PriceOption.collection_id == collection.id,
@@ -254,10 +254,19 @@ def replace_link(
 
 
 def _lock_active(session: Session, organisation_id: uuid.UUID, request_id: uuid.UUID) -> PaymentRequest:
+    """Locks the collection before the request, the order in which deleting personal data takes them."""
+    collection_id = session.scalar(
+        select(PaymentRequest.collection_id).where(
+            PaymentRequest.id == request_id, PaymentRequest.organisation_id == organisation_id
+        )
+    )
+    if collection_id is None:
+        raise not_found()
+    _lock_collection(session, organisation_id, collection_id)
     request = session.scalar(
         select(PaymentRequest)
         .where(PaymentRequest.id == request_id, PaymentRequest.organisation_id == organisation_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     if request is None:
         raise not_found()
@@ -266,8 +275,23 @@ def _lock_active(session: Session, organisation_id: uuid.UUID, request_id: uuid.
     return request
 
 
-def _check_open_for_payers(collection: Collection) -> None:
-    if collection.status == "closed":
+def _lock_collection(session: Session, organisation_id: uuid.UUID, collection_id: uuid.UUID) -> Collection:
+    """A shared lock: payers can be added side by side, but not while the collection closes or loses its data."""
+    collection = session.scalar(
+        select(Collection)
+        .where(Collection.id == collection_id, Collection.organisation_id == organisation_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    if collection is None:
+        raise not_found()
+    if collection.personal_data_deleted_at:
+        raise AppError(409, "personal_data_deleted", "The personal data of this collection was deleted.")
+    return collection
+
+
+def _lock_for_new_payers(session: Session, collection: Collection) -> None:
+    if _lock_collection(session, collection.organisation_id, collection.id).status == "closed":
         raise AppError(409, "collection_closed", "Open the collection again before you add payers.")
 
 
