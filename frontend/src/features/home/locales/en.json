@@ -1,0 +1,8 @@
+{
+  "title": "Know who really paid, without checking screenshots",
+  "intro": "Upload your bank statement and Tahaqquq matches CliQ transfers with the payments you expect. Certain ones are confirmed. The rest come to you with the reason.",
+  "noteLabel": "The code the payer writes in the transfer note",
+  "statementLabel": "The same code and amount in the bank statement",
+  "matched": "Paid",
+  "caption": "An example. A payment counts as paid only when the money is in the statement."
+}

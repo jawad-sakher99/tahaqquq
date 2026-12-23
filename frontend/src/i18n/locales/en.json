@@ -1,0 +1,22 @@
+{
+  "appName": "Tahaqquq",
+  "switchLanguage": "العربية",
+  "skipToContent": "Skip to content",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "currency": "JOD",
+  "notFound": {
+    "title": "This page does not exist",
+    "body": "Check the link, or go back to the home page.",
+    "home": "Home page"
+  },
+  "errors": {
+    "network": "Could not reach the server. Check your connection and try again.",
+    "internal_error": "Something went wrong on our side. Try again shortly.",
+    "invalid_input": "Some fields are not valid. Check them and try again.",
+    "not_found": "This item does not exist or is no longer available.",
+    "unauthenticated": "Your session ended. Sign in again.",
+    "forbidden": "You do not have permission to do this.",
+    "unknown": "The request could not be completed. Try again, and if it keeps failing send us the number {{requestId}}."
+  }
+}
