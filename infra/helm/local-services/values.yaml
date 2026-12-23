@@ -1,0 +1,7 @@
+# Name of a Secret with the key POSTGRES_PASSWORD, which is also part of the app's DATABASE_URL.
+existingSecret: tahaqquq
+postgres:
+  image: postgres:16-alpine
+  storage: 1Gi
+mailpit:
+  image: axllent/mailpit:v1.34.1

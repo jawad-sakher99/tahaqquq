@@ -1,0 +1,24 @@
+# The local cluster: k3d cluster create --config infra/k3d/tahaqquq.yaml
+# One node is enough for a laptop. k3s brings Traefik, metrics-server and a network policy controller.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: tahaqquq
+servers: 1
+agents: 0
+image: rancher/k3s:v1.37.4-k3s1
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "28443"
+ports:
+  - port: 127.0.0.1:28080:80
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: 180s
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    # Every command names the context k3d-tahaqquq, so the current context of other projects stays as it is.
+    switchCurrentContext: false
