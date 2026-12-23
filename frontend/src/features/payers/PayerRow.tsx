@@ -59,7 +59,7 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
           )}
         </div>
         <div className="self-center md:self-start">
-          <StatusBadge status={payer.status} claimedAt={payer.claimed_at} />
+          <StatusBadge status={payer.status} claimed={payer.claimed_at !== null} />
         </div>
         {manageable && (
           <Button

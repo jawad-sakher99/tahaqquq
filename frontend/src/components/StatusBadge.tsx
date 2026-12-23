@@ -14,9 +14,9 @@ const INKS: Record<PaymentStatus | "claimed", string> = {
 };
 
 /** The calculated status. A payer's claim only changes how "unpaid" is worded, never the status. */
-export function StatusBadge({ status, claimedAt }: { status: PaymentStatus; claimedAt?: string | null }) {
+export function StatusBadge({ status, claimed }: { status: PaymentStatus; claimed: boolean }) {
   const { t } = useTranslation("payers");
-  const shown = status === "unpaid" && claimedAt ? "claimed" : status;
+  const shown = status === "unpaid" && claimed ? "claimed" : status;
   return (
     <span
       className={cx(
