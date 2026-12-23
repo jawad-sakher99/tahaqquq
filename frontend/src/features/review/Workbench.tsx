@@ -21,19 +21,36 @@ interface Candidate {
 /** The amount text of every chosen payer, by request id. */
 type Amounts = Record<string, string>;
 
-/** One clear suggestion is ready to confirm, and so is a complete split. Several candidates are never preselected. */
-function firstChoice({ suggestions }: ReviewItem): { split: boolean; amounts: Amounts } {
-  const parts = suggestions.filter(({ rule }) => rule === "M3");
-  if (parts.length > 1) {
-    return { split: true, amounts: Object.fromEntries(parts.map((part) => [part.request.id, part.amount])) };
-  }
-  const [only] = suggestions;
-  const clear = only && suggestions.length === 1 && only.rule !== "M6" && only.rule !== "M3";
-  return { split: false, amounts: clear ? { [only.request.id]: only.amount } : {} };
+interface Choice {
+  split: boolean;
+  amounts: Amounts;
 }
 
 function isDuplicate({ request, suggestion }: Candidate) {
   return suggestion?.rule === "M7" || ["paid", "overpaid", "cancelled"].includes(request.status);
+}
+
+/**
+ * Only an exact code with an exact amount, or a complete split, is ready to confirm. Everything else waits for the
+ * user to choose, so that one key press can never confirm a guess.
+ */
+function firstChoice({ transaction, suggestions }: ReviewItem): Choice {
+  const split = suggestions.length > 1 && suggestions.every(({ rule }) => rule === "M3");
+  const total = suggestions.reduce((sum, { amount }) => sum + (toFils(amount) ?? 0), 0);
+  const clear =
+    (split || suggestions.length === 1) &&
+    total === toFils(transaction.remaining) &&
+    suggestions.every(
+      (suggestion) =>
+        ["M1", "M3"].includes(suggestion.rule) &&
+        suggestion.amount === suggestion.request.remaining &&
+        !suggestion.reasons.some(({ code }) => code === "code_shared") &&
+        !isDuplicate({ request: suggestion.request, suggestion }),
+    );
+  return {
+    split,
+    amounts: clear ? Object.fromEntries(suggestions.map(({ request, amount }) => [request.id, amount])) : {},
+  };
 }
 
 const smaller = (a: string, b: string) => fromFils(Math.min(toFils(a) ?? 0, toFils(b) ?? 0));
@@ -55,8 +72,12 @@ export function Workbench(props: WorkbenchProps) {
   const { t } = useTranslation("review");
   const { transaction, suggestions } = item;
   const [initial] = useState(() => firstChoice(item));
-  const [split, setSplit] = useState(initial.split);
-  const [amounts, setAmounts] = useState(initial.amounts);
+  const [edited, setEdited] = useState<Choice | null>(null);
+  const fresh = firstChoice(item);
+  // A refresh can change the suggestions while the user reads them. What was ready to confirm is then ready no more.
+  const unchanged = JSON.stringify(fresh) === JSON.stringify(initial);
+  const { split, amounts } = edited ?? (unchanged ? initial : { split: fresh.split, amounts: {} });
+  const setAmounts = (next: Amounts) => setEdited({ split, amounts: next });
   const [added, setAdded] = useState<RequestSummary[]>([]);
   const [ready, setReady] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -107,16 +128,16 @@ export function Workbench(props: WorkbenchProps) {
 
   const toggleSplit = () => {
     const [first] = chosen;
+    let next = amounts;
     if (split) {
-      setAmounts(
+      next =
         first && chosen.length === 1
           ? { [first.request.id]: first.suggestion?.amount ?? transaction.remaining }
-          : {},
-      );
+          : {};
     } else if (first && toFils(first.request.remaining)) {
-      setAmounts({ [first.request.id]: smaller(transaction.remaining, first.request.remaining) });
+      next = { [first.request.id]: smaller(transaction.remaining, first.request.remaining) };
     }
-    setSplit(!split);
+    setEdited({ split: !split, amounts: next });
   };
 
   const pick = (request: RequestSummary) => {
