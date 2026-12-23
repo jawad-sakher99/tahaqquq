@@ -1,7 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import health, invitations, live, organisations
-from app.api import auth, health, live
+from app.api import auth, health, invitations, live, organisations
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
