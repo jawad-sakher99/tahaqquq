@@ -11,6 +11,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.api.deps import Member, require
+from app.core.config import get_settings
 from app.core.db import SessionDep
 from app.core.errors import AppError
 from app.core.money import Money
@@ -19,6 +20,7 @@ from app.importing.files import HEADER_ROWS, MAX_FILE_BYTES
 from app.importing.mapping import Mapping
 from app.importing.statement import Direction, Reason
 from app.models.bank import ImportStatus
+from app.services import demo
 from app.services import imports as service
 from app.services.rate_limit import hit
 
@@ -194,6 +196,8 @@ async def upload(member: Importer, session: SessionDep, request: Request) -> Upl
     # The body is read here and not by FastAPI, which would store all of it before any check.
     await run_in_threadpool(hit, session, f"import-upload:{member.user_id}", 30, _HOUR)
     content = await _read_file(request)
+    if get_settings().demo_mode:
+        await run_in_threadpool(demo.check_statement, session, content)
     result = await _read_in_thread(service.upload, session, member.organisation_id, member.user_id, content)
     return UploadOut(
         statement=ImportOut.model_validate(result.statement),
@@ -224,6 +228,8 @@ async def preview(member: Importer, session: SessionDep, import_id: uuid.UUID, b
 
 @router.post("/{import_id}/start")
 async def start(member: Importer, session: SessionDep, import_id: uuid.UUID, body: StartIn) -> ImportOut:
+    if get_settings().demo_mode and body.save_layout_as:
+        raise demo.demo_disabled()  # a name that every other visitor would see
     await run_in_threadpool(hit, session, f"import-preview:{member.user_id}", 200, _HOUR)
     statement = await _read_in_thread(
         service.start,

@@ -40,6 +40,9 @@ class Settings(BaseSettings):
 
     # Runs the worker inside the API process, for hosting that offers a single service.
     worker_embedded: bool = False
+    # The public live demo: one shared account, synthetic data that is deleted every night, no emails.
+    # Never turn it on for a database with real data.
+    demo_mode: bool = False
 
     # Prometheus metrics on their own port, never published. 0 turns them off.
     metrics_port: Annotated[int, Field(ge=0, le=65535)] = 0

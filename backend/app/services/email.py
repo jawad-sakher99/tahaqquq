@@ -13,6 +13,8 @@ def send_email(to: str, subject: str, body: str) -> None:
     Those errors can contain the address, so log their type only.
     """
     settings = get_settings()
+    if settings.demo_mode:
+        return  # the routes that send email are closed too; this also covers the ones added later
     message = EmailMessage()
     message["From"] = settings.email_from
     message["To"] = to

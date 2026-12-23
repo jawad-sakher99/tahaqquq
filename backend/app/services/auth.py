@@ -19,7 +19,7 @@ from app.core.errors import AppError
 from app.core.security import create_access_token, hash_token, new_token
 from app.models import EmailToken, User, UserSession
 from app.models.accounts import EmailTokenPurpose, Language
-from app.services import passwords
+from app.services import demo, passwords
 from app.services.email import send_email
 
 logger = logging.getLogger(__name__)
@@ -193,11 +193,23 @@ def sign_in(session: Session, email: str, password: str) -> tuple[User, Tokens]:
         raise AppError(403, "email_not_verified", "Confirm the email address first.")
     if passwords.needs_rehash(user.password_hash):
         user.password_hash = passwords.hash_password(password)
+    return user, _start_session(session, user)
+
+
+def sign_in_to_demo(session: Session) -> tuple[User, Tokens]:
+    """The route checks that this is the public demo."""
+    user = _lock_user(session, demo.USER_ID)
+    if user is None:
+        raise AppError(503, "demo_not_ready", "The demo is being prepared. Try again in a minute.")
+    return user, _start_session(session, user)
+
+
+def _start_session(session: Session, user: User) -> Tokens:
     now = datetime.now(UTC)
     session.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.expires_at < now))
     tokens = _add_session(session, user.id, uuid.uuid4(), now + SESSION_LIFETIME)
     session.commit()
-    return user, tokens
+    return tokens
 
 
 def refresh(session: Session, token: str) -> Tokens:
