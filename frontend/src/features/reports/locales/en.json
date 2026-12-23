@@ -1,0 +1,81 @@
+{
+  "nav": "Reports",
+  "title": "Reports",
+  "tabs": {
+    "label": "Reports",
+    "payers": "Payers",
+    "statement": "Reconciliation"
+  },
+  "collection": "Collection",
+  "download": "Download as Excel",
+  "downloading": "Preparing the file…",
+  "totals": {
+    "label": "Totals",
+    "expected": "Expected",
+    "collected": "Collected",
+    "outstanding": "Still owed",
+    "overpaid": "Overpaid",
+    "refunded": "Refunded",
+    "paidOnCancelled": "Paid on cancelled requests"
+  },
+  "owing_one": "1 payer still owes",
+  "owing_other": "{{count}} payers still owe",
+  "nobodyOwes": "Nobody owes anything here",
+  "settled_one": "1 payer owes nothing",
+  "settled_other": "{{count}} payers owe nothing",
+  "remaining": "Still owed",
+  "paidOfDue": "Paid so far",
+  "paidOf": "{{paid}} paid of {{due}}",
+  "reminder": {
+    "copy": "Copy reminder",
+    "copied": "Reminder copied",
+    "failed": "Your browser did not allow copying. Select the message and copy it.",
+    "message": "Hello {{name}}, {{amount}} JOD is still due for {{collection}}. Please send it by CliQ to {{alias}} and write this code in the transfer note: {{code}}"
+  },
+  "noCollections": {
+    "title": "There is no collection to report on",
+    "body": "Create a collection and add its payers. This report then shows who paid and who still owes.",
+    "action": "Go to collections"
+  },
+  "noPayers": {
+    "title": "This collection has no payers yet",
+    "body": "Add the people you expect money from, and they will be listed here with what they paid.",
+    "action": "Open the collection"
+  },
+  "period": {
+    "from": "From",
+    "to": "To",
+    "show": "Show",
+    "hint": "Leave both empty to cover everything you imported. Both days are included."
+  },
+  "noTransfers": {
+    "title": "No bank statement imported yet",
+    "body": "Import a statement, and this page shows where every dinar in it went.",
+    "action": "Import a statement",
+    "filteredTitle": "No transfers on these days",
+    "filteredBody": "Choose other days, or look at everything you imported.",
+    "showAll": "Show everything"
+  },
+  "statement": {
+    "title": "Where the money went",
+    "item": "Item",
+    "amount": "Amount (JOD)",
+    "incoming": "Money in",
+    "onCancelled": "On cancelled requests:",
+    "partlyAllocated": "Rest of partly matched transfers",
+    "inReview": "Waiting for review",
+    "unmatched": "Matches nobody",
+    "dismissed": "Dismissed",
+    "explained": "Total explained",
+    "balanced": "Difference. Every dinar is explained",
+    "difference": "Difference not explained",
+    "differenceHelp": "The parts do not add up to the money in. Do not rely on this report, and tell whoever runs this service.",
+    "outgoing": "Money out",
+    "outgoingNote": "Money out is not matched with payers",
+    "transfers_one": "1 transfer",
+    "transfers_other": "{{count}} transfers"
+  },
+  "errors": {
+    "invalid_period": "The first day is after the last day. Change one of them."
+  }
+}
