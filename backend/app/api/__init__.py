@@ -1,7 +1,9 @@
 from fastapi import APIRouter
 
-from app.api import health, live
+from app.api import api_keys, health, live, v1
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
 api_router.include_router(live.router)
+api_router.include_router(api_keys.router)
+api_router.include_router(v1.router)
