@@ -101,8 +101,8 @@ The alert ends when the oldest job is picked up.
 
 **Check**
 
-```sql
-SELECT id, type, attempts, created_at, last_error FROM jobs WHERE status = 'dead' ORDER BY created_at;
+```sh
+docker compose exec worker python -m app.jobs.admin list-dead
 ```
 
 Search the worker log for the job id to see the full error.
@@ -111,10 +111,8 @@ Search the worker log for the job id to see the full error.
 1. Fix the cause first. The same input fails the same way again.
 2. Put the job back:
 
-   ```sql
-   UPDATE jobs SET status = 'queued', attempts = 0, run_after = now(),
-     lease_id = NULL, leased_until = NULL, finished_at = NULL
-   WHERE id = '<job id>' AND status = 'dead';
+   ```sh
+   docker compose exec worker python -m app.jobs.admin retry <job id>
    ```
 
 3. Check that it finished: its status becomes `done`.

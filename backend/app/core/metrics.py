@@ -17,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import get_settings
+from app.core.logging import route_template
 from app.models import Job
 
 logger = logging.getLogger(__name__)
@@ -73,12 +74,6 @@ def count_webhook(result: WebhookResult) -> None:
     WEBHOOK_DELIVERIES.labels(result).inc()
 
 
-def _route_template(scope: Scope) -> str:
-    # scope["route"] knows only its own part of the path. FastAPI keeps the one with every router prefix here.
-    route = scope.get("fastapi", {}).get("effective_route_context") or scope.get("route")
-    return getattr(route, "path", "unmatched")
-
-
 class MetricsMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -101,7 +96,7 @@ class MetricsMiddleware:
         finally:
             # The caller chooses the method, so an invented one must not create a new series.
             method = scope["method"] if scope["method"] in _METHODS else "other"
-            route = _route_template(scope)
+            route = route_template(scope)
             HTTP_REQUESTS.labels(method, route, f"{status // 100}xx").inc()
             HTTP_DURATION.labels(method, route).observe(time.perf_counter() - started)
 

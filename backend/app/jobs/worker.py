@@ -22,6 +22,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.logging import request_id_var
+from app.core.metrics import observe_job
 from app.jobs import handlers  # noqa: F401  (registers every handler)
 from app.jobs.cleanup import clean_up
 from app.jobs.queue import HANDLERS
@@ -145,8 +146,10 @@ def _run(job: Job, lease_id: uuid.UUID) -> None:
     except LeaseLost:
         logger.warning("job lease lost, changes rolled back", extra=context)
     except Exception as error:
+        observe_job(job.type, time.perf_counter() - started, ok=False)
         _record_failure(job, lease_id, error)
     else:
+        observe_job(job.type, time.perf_counter() - started, ok=True)
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         logger.info("job done", extra={**context, "duration_ms": duration_ms})
 
