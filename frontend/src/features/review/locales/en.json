@@ -1,0 +1,168 @@
+{
+  "nav": "Review",
+  "title": "Review transfers",
+  "tabs": "Kinds of transfers",
+  "list": "Transfers in this list",
+  "more": "Show more",
+  "previous": "Previous",
+  "next": "Next",
+  "position": "{{index}} of {{total}}",
+  "transfer": "Transfer {{position}}: {{amount}} from {{sender}}",
+  "unknownSender": "Unknown sender",
+  "readOnly": "You can read this list. An owner or a treasurer decides.",
+  "states": {
+    "suggested": "Suggested",
+    "unmatched": "No match",
+    "dismissed": "Dismissed"
+  },
+  "empty": {
+    "suggested": {
+      "title": "Nothing waits for you here",
+      "body": "New suggestions appear after you import a bank statement. Transfers that fit no payer are under No match."
+    },
+    "unmatched": {
+      "title": "Every transfer has a match or a suggestion",
+      "body": "Transfers that fit no payer will be listed here, so you can find the payer yourself or dismiss them."
+    },
+    "dismissed": {
+      "title": "No dismissed transfers",
+      "body": "Money that has nothing to do with a collection goes here when you dismiss it. You can bring it back at any time."
+    }
+  },
+  "gone": {
+    "title": "This transfer is no longer in this list",
+    "body": "Someone else may have handled it, or it moved to another tab. Choose Next to continue."
+  },
+  "note": "Bank note",
+  "noNote": "The transfer has no note.",
+  "bankReference": "Bank reference",
+  "arrived": "arrived",
+  "leftOf": "left of {{amount}}",
+  "due": "due",
+  "rules": {
+    "M1": "Code and amount fit",
+    "M2": "Different amount",
+    "M3": "Ready split",
+    "M4": "Typo in the code",
+    "M5": "Name and amount",
+    "M6": "Several candidates",
+    "M7": "Possible duplicate"
+  },
+  "reasons": {
+    "code_exact": "The code {{reference}} is in the bank note.",
+    "amount_exact": "The amount that arrived is exactly what is due.",
+    "amount_less": "Only {{received}} arrived and {{expected}} is due.",
+    "amount_more": "{{received}} arrived but only {{expected}} is due.",
+    "code_typo": "The code in the note differs from {{reference}} in one character.",
+    "split_total": "The note has several codes, and together they add up to the {{total}} that arrived.",
+    "name_similar": "The sender’s name is similar to {{name}}.",
+    "dates_inside": "The money arrived while the collection was open.",
+    "request_cancelled": "This payment request was cancelled.",
+    "request_closed": "The collection is closed.",
+    "request_paid": "This payer has already paid in full.",
+    "several_candidates": "Several payers fit equally well, so none is chosen for you.",
+    "code_shared": "Another transfer has the same code, so check that this is not a second payment.",
+    "auto_confirm_off": "Automatic confirmation is switched off, so this waits for you.",
+    "added": "You added this payer.",
+    "over": "This is {{amount}} more than what is due.",
+    "unknown": "This payer may fit. Compare the details yourself."
+  },
+  "choosePayer": "Choose the payer of this transfer",
+  "choosePayers": "Choose the payers who share this transfer",
+  "nothingFits": "No payer fits this transfer. Search for one below, or dismiss it if it has nothing to do with a collection.",
+  "nothingFitsViewer": "No payer fits this transfer.",
+  "wasDismissed": "Dismissed: this money has nothing to do with a collection.",
+  "search": {
+    "label": "Find another payer",
+    "hint": "Type at least 2 letters of a name, or a code.",
+    "results_one": "{{count}} payer found",
+    "results_other": "{{count}} payers found"
+  },
+  "duplicate": {
+    "title": "Check this first: possible duplicate payment",
+    "body": "The request of {{name}} is already paid, cancelled or closed. Confirm only if you are sure this money belongs to it."
+  },
+  "amountFor": "Amount for {{name}}",
+  "leftToAllocate": "Left to allocate: {{amount}}. What you leave stays in the queue.",
+  "allAllocated": "Left to allocate: 0.000",
+  "blocker": {
+    "choose": "Choose a payer to confirm.",
+    "amount": "Enter an amount above 0, with up to 3 decimals, such as 15.500.",
+    "over": "The amounts are {{amount}} more than what arrived. Lower one of them."
+  },
+  "confirm": "Confirm",
+  "confirmOne": "Confirm {{amount}} for {{name}}",
+  "confirmSplit_one": "Confirm {{amount}} for {{count}} payer",
+  "confirmSplit_other": "Confirm {{amount}} for {{count}} payers",
+  "split": "Split between payers",
+  "rejectOne": "Reject",
+  "rejectOneFor": "Reject {{name}}",
+  "rejectAll": "Reject all",
+  "dismiss": "Dismiss transfer",
+  "dismissHint": "For money that has nothing to do with a collection",
+  "restore": "Bring back to the queue",
+  "undo": "Undo",
+  "outcome": {
+    "confirm": "Confirmed: {{amount}} from {{sender}}.",
+    "reject": "Rejected for {{amount}} from {{sender}}. This match will not be suggested again.",
+    "dismiss": "Dismissed: {{amount}} from {{sender}}.",
+    "restore": "Back in the queue: {{amount}} from {{sender}}.",
+    "undone": "Undone: {{amount}} from {{sender}}.",
+    "failed": "Not done for {{amount}} from {{sender}}. {{reason}}",
+    "undoneDismiss": "Undone: {{amount}} from {{sender}}. It is under No match until its suggestions return, which takes a moment."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "hint": "The keys work in the same place on an Arabic keyboard, and do nothing while you type in a field.",
+    "next": "Next transfer",
+    "previous": "Previous transfer",
+    "choose": "Choose a payer by number",
+    "confirm": "Confirm, or bring back a dismissed transfer",
+    "reject": "Reject the chosen payers",
+    "rejectAll": "Reject all suggestions",
+    "dismiss": "Dismiss the transfer",
+    "split": "Split between payers",
+    "search": "Find another payer",
+    "undo": "Undo the last action",
+    "help": "Show this list",
+    "enabled": "Use keyboard shortcuts",
+    "close": "Close"
+  },
+  "history": {
+    "received": "Money received",
+    "none": "No bank transfer has been confirmed for this payer yet.",
+    "booked": "Arrived {{date}}.",
+    "auto": "Confirmed automatically {{date}}.",
+    "manual": "Confirmed by a person {{date}}.",
+    "reversed": "Undone {{date}}.",
+    "undoOne": "Undo {{amount}}",
+    "undone": "Undone. The money is back in the review queue.",
+    "refunds": "Refunds",
+    "noRefunds": "No refund is recorded.",
+    "bankReference": "Bank reference {{reference}}."
+  },
+  "refund": {
+    "open": "Record a refund",
+    "notMoving": "Tahaqquq does not move money.",
+    "first": "Send the money back from your bank app first. Then record it here, so the totals stay right.",
+    "amount": "Amount you sent back",
+    "atMost": "At most {{amount}}",
+    "tooMuch": "This is more than the {{amount}} this payer has paid. Enter a smaller amount.",
+    "note": "Note (optional)",
+    "noteHint": "For example why, or the bank reference of the refund.",
+    "submit": "Record refund",
+    "cancel": "Cancel"
+  },
+  "errors": {
+    "changed": "This transfer or payer changed in the meantime. Someone else may have handled it. The list is up to date again.",
+    "allocation_exceeds_transaction": "The amounts are more than what is left of this transfer. Check them against the current list.",
+    "transaction_not_incoming": "Only money that came in can be confirmed.",
+    "already_allocated": "This transfer is already confirmed, perhaps by someone else. The list is up to date again.",
+    "transaction_dismissed": "Someone dismissed this transfer. Bring it back from Dismissed first.",
+    "duplicate_request": "The same payer is in the split twice. Remove one of them.",
+    "already_reversed": "This confirmation was already undone.",
+    "refund_depends_on_allocation": "A refund was recorded for this money, so the confirmation cannot be undone.",
+    "refund_exceeds_paid": "The refund is more than what this payer has paid. Enter a smaller amount.",
+    "invalid_cursor": "The list changed. Reload the page to start from the top."
+  }
+}
