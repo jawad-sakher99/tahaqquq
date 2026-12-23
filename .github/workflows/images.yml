@@ -39,6 +39,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           build-contexts: nginx=infra/docker/nginx
+          build-args: APP_VERSION=${{ github.sha }}
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           load: true
           cache-from: type=gha,scope=${{ matrix.name }}
@@ -77,6 +78,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           build-contexts: nginx=infra/docker/nginx
+          build-args: APP_VERSION=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:main

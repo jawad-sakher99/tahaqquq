@@ -18,6 +18,9 @@ RUN python -m pip uninstall --yes --root-user-action=ignore pip
 WORKDIR /srv
 COPY --from=build /srv /srv
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Shown in the metrics. Last, so a new version does not rebuild the layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 # A number, so Kubernetes can check runAsNonRoot. Only /tmp has to be writable.
 USER 10001:10001
 EXPOSE 8000

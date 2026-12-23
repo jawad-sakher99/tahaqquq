@@ -26,6 +26,9 @@ COPY --from=build /srv /srv
 COPY --from=web /srv/dist /srv/web
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     STATIC_DIR=/srv/web WORKER_EMBEDDED=true PORT=8000
+# Shown in the metrics. Last, so a new version does not rebuild the layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
