@@ -51,6 +51,10 @@ class TokenIn(BaseModel):
     token: Annotated[str, Field(max_length=200)]
 
 
+class VerifyIn(TokenIn):
+    password: Annotated[str, Field(min_length=1, max_length=128)]
+
+
 class ResetIn(TokenIn):
     password: NewPassword
 
@@ -67,10 +71,18 @@ class UserOut(BaseModel):
     language: Language
 
 
-def _limit(session: Session, request: Request, action: str, email: str, per_email: int, per_ip: int) -> None:
+def _limit(
+    session: Session, request: Request, action: str, email: str, *, per_pair: int, per_ip: int, per_email: int
+) -> None:
+    """The strict limit is for one email from one address, so a stranger cannot lock the owner out from elsewhere.
+
+    `per_email` is much higher. It only stops guessing, or a flood of emails, that comes from many addresses.
+    """
     window = _SIGN_IN_WINDOW if action == "sign_in" else _HOUR
-    # The address first: once it is blocked, it can no longer use up somebody else's attempts.
-    hit(session, f"{action}:ip:{client_ip(request)}", per_ip, window)
+    ip = client_ip(request)
+    # In this order, so a blocked address no longer uses up the email's own limit.
+    hit(session, f"{action}:ip:{ip}", per_ip, window)
+    hit(session, f"{action}:pair:{ip}:{email.lower()}", per_pair, window)
     hit(session, f"{action}:email:{email.lower()}", per_email, window)
 
 
@@ -109,21 +121,24 @@ def _ending_session(error: AppError) -> AppError:
 
 @router.post("/sign-up", status_code=204)
 def sign_up(body: SignUpIn, request: Request, session: SessionDep, background: BackgroundTasks) -> None:
-    _limit(session, request, "sign_up", body.email, per_email=5, per_ip=30)
+    _limit(session, request, "sign_up", body.email, per_pair=5, per_ip=30, per_email=20)
     message = auth.sign_up(session, body.email, body.password, body.language)
     background.add_task(auth.deliver, message)
 
 
 @router.post("/verify-email", status_code=204)
-def verify_email(body: TokenIn, session: SessionDep) -> None:
-    auth.verify_email(session, body.token)
+def verify_email(body: VerifyIn, request: Request, session: SessionDep) -> None:
+    hit(session, f"verify:ip:{client_ip(request)}", 30, _SIGN_IN_WINDOW)
+    # Whoever holds a link without knowing the password must not be able to guess it.
+    hit(session, f"verify:token:{body.token}", 10, _HOUR)
+    auth.verify_email(session, body.token, body.password)
 
 
 @router.post("/resend-verification", status_code=204)
 def resend_verification(
     body: EmailIn, request: Request, session: SessionDep, background: BackgroundTasks
 ) -> None:
-    _limit(session, request, "resend", body.email, per_email=5, per_ip=30)
+    _limit(session, request, "resend", body.email, per_pair=5, per_ip=30, per_email=20)
     background.add_task(auth.send_link, body.email, "verify_email")
 
 
@@ -131,7 +146,7 @@ def resend_verification(
 def forgot_password(
     body: EmailIn, request: Request, session: SessionDep, background: BackgroundTasks
 ) -> None:
-    _limit(session, request, "forgot", body.email, per_email=5, per_ip=30)
+    _limit(session, request, "forgot", body.email, per_pair=5, per_ip=30, per_email=20)
     background.add_task(auth.send_link, body.email, "reset_password")
 
 
@@ -143,7 +158,7 @@ def reset_password(body: ResetIn, session: SessionDep, response: Response) -> No
 
 @router.post("/sign-in")
 def sign_in(body: SignInIn, request: Request, session: SessionDep, response: Response) -> UserOut:
-    _limit(session, request, "sign_in", body.email, per_email=10, per_ip=50)
+    _limit(session, request, "sign_in", body.email, per_pair=10, per_ip=50, per_email=100)
     user, tokens = auth.sign_in(session, body.email, body.password)
     _set_session_cookies(response, tokens)
     _set_cookie(response, CSRF_COOKIE, new_token(), auth.SESSION_LIFETIME)

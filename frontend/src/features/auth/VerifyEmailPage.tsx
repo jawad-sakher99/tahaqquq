@@ -1,18 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
-import { Button, buttonClass } from "@/components/Button";
-import { Notice } from "@/components/Notice";
-import { api } from "@/lib/api";
-import { useErrorMessage } from "@/lib/useErrorMessage";
+import { buttonClass } from "@/components/Button";
+import { api, ApiError } from "@/lib/api";
+import { AuthForm } from "./AuthForm";
 import { AuthPage, TextLink } from "./AuthPage";
 
 export function VerifyEmailPage() {
   const { t } = useTranslation("auth");
-  const message = useErrorMessage("auth");
   const token = useLocation().hash.slice(1);
   const verify = useMutation({
-    mutationFn: () => api<undefined>("/auth/verify-email", { method: "POST", body: { token } }),
+    mutationFn: (password: string) =>
+      api<undefined>("/auth/verify-email", { method: "POST", body: { token, password } }),
   });
 
   if (verify.isSuccess) {
@@ -33,18 +32,22 @@ export function VerifyEmailPage() {
       </AuthPage>
     );
   }
-  // A button instead of confirming on load: mail scanners open links, and each link works only once.
+  // The password proves that the person who opens the link is the one who signed up with this address.
   return (
     <AuthPage title={t("verify.title")} intro={t("verify.intro")}>
-      {verify.isError && (
-        <Notice tone="problem">
-          <p>{message(verify.error)}</p>
-        </Notice>
+      <AuthForm
+        password="current"
+        submitLabel={t("verify.action")}
+        busy={verify.isPending}
+        error={verify.error}
+        onSubmit={({ password }) => verify.mutate(password)}
+      />
+      {verify.error instanceof ApiError && verify.error.code === "invalid_credentials" && (
+        <p>
+          {t("verify.wrongPassword")} <TextLink to="/forgot-password">{t("reset.newLink")}</TextLink>
+        </p>
       )}
-      <Button className="justify-self-start" busy={verify.isPending} onClick={() => verify.mutate()}>
-        {t("verify.action")}
-      </Button>
-      {verify.isError && (
+      {verify.error instanceof ApiError && verify.error.code === "link_invalid" && (
         <p>
           {t("verify.failedHelp")} <TextLink to="/sign-in">{t("signIn.action")}</TextLink>
         </p>
