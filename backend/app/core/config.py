@@ -14,8 +14,12 @@ def _use_psycopg(url: str) -> str:
     return url
 
 
+# Public, because it is in .env.example.
+_EXAMPLE_SECRET_KEY = "local-development-only-change-me-everywhere-else"  # noqa: S105
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", hide_input_in_errors=True)
 
     environment: Literal["development", "test", "production"] = "development"
     database_url: Annotated[str, BeforeValidator(_use_psycopg)]
@@ -50,9 +54,12 @@ class Settings(BaseSettings):
     webhook_allow_private: bool = False
 
     @model_validator(mode="after")
-    def _keep_webhooks_public(self) -> Self:
-        if self.webhook_allow_private and self.environment == "production":
-            raise ValueError("WEBHOOK_ALLOW_PRIVATE is for development only")
+    def _refuse_development_settings(self) -> Self:
+        if self.environment == "production":
+            if self.webhook_allow_private:
+                raise ValueError("WEBHOOK_ALLOW_PRIVATE is for development only")
+            if self.secret_key.get_secret_value() == _EXAMPLE_SECRET_KEY:
+                raise ValueError("SECRET_KEY is the public example. Make your own, see .env.example")
         return self
 
 

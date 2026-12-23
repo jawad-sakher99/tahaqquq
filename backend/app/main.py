@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import api_router
+from app.core.api_defaults import ApiDefaultsMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     if settings.static_dir:
         serve_static_site(app, settings.static_dir, settings.public_url)
+    app.add_middleware(ApiDefaultsMiddleware)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(MetricsMiddleware)
     return app
