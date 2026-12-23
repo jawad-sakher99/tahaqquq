@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BeforeValidator, Field, SecretStr
+from pydantic import BeforeValidator, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     metrics_port: Annotated[int, Field(ge=0, le=65535)] = 0
     # Set by the image build and shown in the metrics.
     app_version: str = "dev"
+
+    # Lets webhooks reach local addresses and plain http, to try a receiver on your own computer.
+    webhook_allow_private: bool = False
+
+    @model_validator(mode="after")
+    def _keep_webhooks_public(self) -> Self:
+        if self.webhook_allow_private and self.environment == "production":
+            raise ValueError("WEBHOOK_ALLOW_PRIVATE is for development only")
+        return self
 
 
 @lru_cache
