@@ -12,12 +12,12 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
+from app.core.csv_export import safe_cell
 from app.services.reports import CollectionReport, Reconciliation
 
 Language = Literal["en", "ar"]
 Value = str | int | Decimal | None
 
-_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 _BOLD = Font(bold=True)
 
 _TEXT: dict[Language, dict[str, str]] = {
@@ -122,9 +122,8 @@ class _Sheet:
     def _cell(self, value: str | int | Decimal, bold: bool) -> Cell:
         cell = WriteOnlyCell(self._sheet)
         if isinstance(value, str):
-            text = ILLEGAL_CHARACTERS_RE.sub("", value)
             # A payer can type a formula as their name. The quote keeps it text even if the file is saved as CSV.
-            cell.value = f"'{text}" if text.startswith(_FORMULA_STARTS) else text
+            cell.value = safe_cell(ILLEGAL_CHARACTERS_RE.sub("", value))
             # Without this, openpyxl turns names such as "#N/A" into error cells.
             cell.data_type = "s"
         else:
