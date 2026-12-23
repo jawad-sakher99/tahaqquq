@@ -19,6 +19,7 @@ _server_url = make_url(
 _test_db = f"test_{uuid.uuid4().hex[:12]}"
 os.environ["DATABASE_URL"] = _server_url.set(database=_test_db).render_as_string(hide_password=False)
 os.environ["ENVIRONMENT"] = "test"
+os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
 
 
 def _admin(statement: str) -> None:
