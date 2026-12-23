@@ -58,4 +58,8 @@ disallow_untyped_decorators = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # Starlette's test client asks for httpx2. The locked httpx still works, and nothing else is silenced.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
