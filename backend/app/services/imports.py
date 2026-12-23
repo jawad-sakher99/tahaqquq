@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError, not_found
 from app.core.metrics import observe_import
+from app.core.permissions import Permission
 from app.importing.files import HEADER_ROWS, MAX_ROWS, FileProblem, Row
 from app.importing.mapping import (
     Mapping,
@@ -39,6 +40,7 @@ from app.models import LayoutProfile, Organisation, StatementImport, Transaction
 from app.models.bank import ImportStatus
 from app.services.allocations import request_matching
 from app.services.audit import record
+from app.services.organisations import hold_permission
 
 PAGE_SIZE = 20
 # Each unfinished import keeps its file in the database.
@@ -117,6 +119,7 @@ def upload(session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID, con
     except FileProblem as problem:
         _refuse(problem)
 
+    hold_permission(session, organisation_id, user_id, Permission.IMPORT_STATEMENTS)
     _cancel_old_uploads(session, organisation_id, user_id)
     statement = StatementImport(
         organisation_id=organisation_id,
@@ -165,6 +168,7 @@ def start(
     mapping: Mapping,
     save_layout_as: str | None,
 ) -> StatementImport:
+    hold_permission(session, organisation_id, user_id, Permission.IMPORT_STATEMENTS)
     statement = get_import(session, organisation_id, import_id, lock=True)
     try:
         rows = read_statement(_open_file(statement))
@@ -201,6 +205,7 @@ def cancel(
     session: Session, organisation_id: uuid.UUID, user_id: uuid.UUID, import_id: uuid.UUID
 ) -> StatementImport:
     """Waits for a running import, which holds the row, so an import is never cancelled halfway."""
+    hold_permission(session, organisation_id, user_id, Permission.IMPORT_STATEMENTS)
     statement = get_import(session, organisation_id, import_id, lock=True)
     if statement.status == "cancelled":
         return statement

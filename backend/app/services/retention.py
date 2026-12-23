@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.core.csv_export import write_csv
 from app.core.errors import AppError
 from app.core.money import format_money
+from app.core.permissions import Permission
 from app.models import Allocation, Collection, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
 from app.services.collections import find_collection
+from app.services.organisations import hold_permission
 from app.services.status import balances, payment_status
 
 # The same in every language, and no sender name can resemble it.
@@ -36,6 +38,7 @@ def export_personal_data(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, collection_id: uuid.UUID
 ) -> bytes:
     """One row per payer, with everything that delete_personal_data would remove."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_ORGANISATION)
     collection = find_collection(session, organisation_id, collection_id)
     in_collection = (
         PaymentRequest.organisation_id == organisation_id,
@@ -114,6 +117,7 @@ def delete_personal_data(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, collection_id: uuid.UUID, title: str
 ) -> None:
     """Cannot be undone. Amounts, reference codes, allocations and the audit log stay."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_ORGANISATION)
     collection = find_collection(session, organisation_id, collection_id, lock=True)
     if collection.personal_data_deleted_at:
         raise AppError(409, "personal_data_deleted", "Its personal data was already deleted.")

@@ -34,6 +34,30 @@ def lock_for(
     The route checked it before the wait for the lock. Meanwhile the actor may have been removed or given another role.
     """
     organisation = lock_organisation(session, organisation_id)
+    _check_role(session, organisation_id, actor_id, permission)
+    return organisation
+
+
+def hold_permission(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, permission: Permission
+) -> None:
+    """Checks the permission again and keeps it valid until the commit. Call it before taking any other lock.
+
+    Role changes lock the whole row, so they wait for this and this waits for them. FOR KEY SHARE holds up nobody else.
+    """
+    found = session.scalar(
+        select(Organisation.id)
+        .where(Organisation.id == organisation_id)
+        .with_for_update(read=True, key_share=True)
+    )
+    if found is None:
+        raise not_found()
+    _check_role(session, organisation_id, actor_id, permission)
+
+
+def _check_role(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, permission: Permission
+) -> None:
     role = session.scalar(
         select(Membership.role).where(
             Membership.organisation_id == organisation_id, Membership.user_id == actor_id
@@ -43,7 +67,6 @@ def lock_for(
         raise not_found()
     if permission not in ROLE_PERMISSIONS[role]:
         raise AppError(403, "forbidden", "Your role does not allow this.")
-    return organisation
 
 
 def require_verified_email(user: User) -> None:
