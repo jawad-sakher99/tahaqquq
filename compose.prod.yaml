@@ -1,0 +1,101 @@
+# Production on one server. Put a TLS proxy in front of the web port: sign-in cookies need HTTPS.
+#   docker compose -p tahaqquq-prod -f compose.prod.yaml up -d --build
+# Keep the -p: COMPOSE_PROJECT_NAME in .env belongs to the development stack.
+name: tahaqquq-prod
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  restart: unless-stopped
+
+x-backend: &backend
+  <<: *hardened
+  image: ghcr.io/jawad-sakher99/tahaqquq-api:${IMAGE_TAG:-main}
+  build:
+    context: ./backend
+    dockerfile: ../infra/docker/backend.prod.Dockerfile
+  tmpfs: ["/tmp:size=64m"]
+  mem_limit: 512m
+  environment:
+    ENVIRONMENT: production
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # The password becomes part of a URL. `openssl rand -hex 32` makes one that needs no escaping.
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tahaqquq}:${POSTGRES_PASSWORD:?Set it in .env}@postgres:5432/${POSTGRES_DB:-tahaqquq}
+    SECRET_KEY: ${SECRET_KEY:?Set it in .env}
+    PUBLIC_URL: ${PUBLIC_URL:?Set it in .env}
+    # Proxies that add to X-Forwarded-For: the web container is 1. Set 2 when a TLS proxy stands in front of it.
+    TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+    SMTP_HOST: ${SMTP_HOST:?Set it in .env}
+    SMTP_PORT: ${SMTP_PORT:?Set it in .env}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    EMAIL_FROM: ${EMAIL_FROM:?Set it in .env}
+
+services:
+  postgres:
+    <<: *hardened
+    image: postgres:16-alpine
+    # The image's postgres user. Starting as this user needs no capability.
+    user: "70:70"
+    shm_size: 128m
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tahaqquq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-tahaqquq}
+    tmpfs: ["/tmp:size=64m", "/var/run/postgresql:uid=70,gid=70"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    # Time to write everything to disk.
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.jobs"]
+    # The image's check asks the API port, which the worker does not open.
+    healthcheck: { disable: true }
+    # Time to finish the current job.
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *hardened
+    image: ghcr.io/jawad-sakher99/tahaqquq-web:${IMAGE_TAG:-main}
+    build:
+      context: ./frontend
+      dockerfile: ../infra/docker/web.prod.Dockerfile
+      additional_contexts:
+        nginx: ./infra/docker/nginx
+    mem_limit: 128m
+    tmpfs: ["/tmp:size=64m"]
+    environment:
+      API_UPSTREAM: api:8000
+    ports: ["127.0.0.1:${WEB_PORT:-25173}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+    name: tahaqquq-prod-postgres-data
