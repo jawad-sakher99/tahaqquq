@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  # alerts.yml relies on the job names "api" and "worker". DNS finds every container of a scaled service.
+  - job_name: api
+    dns_sd_configs: [{ names: [api], type: A, port: 9464, refresh_interval: 15s }]
+  - job_name: worker
+    dns_sd_configs: [{ names: [worker], type: A, port: 9464, refresh_interval: 15s }]
