@@ -1,0 +1,82 @@
+# Each alert has a section with the same name in docs/RUNBOOK.md.
+# Both processes report the queue, so queue rules take the max and fire once.
+groups:
+  - name: tahaqquq
+    rules:
+      - alert: ApiDown
+        expr: absent(up{job="api"} == 1)
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The API is down
+          description: Prometheus has not reached any API process for 1 minute. Nobody can use Tahaqquq.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apidown
+
+      - alert: WorkerDown
+        expr: absent(up{job="worker"} == 1)
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The worker is down
+          description: Prometheus has not reached any worker for 1 minute. Imports, matching and webhooks are not running.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#workerdown
+
+      - alert: DatabaseUnreachable
+        expr: max(tahaqquq_database_up) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The job queue cannot be read from the database
+          description: Queue numbers have been missing for 1 minute, so QueueStalled and DeadJobs cannot fire either.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#databaseunreachable
+
+      - alert: QueueStalled
+        # The value is already a waiting time, so the rule needs no "for".
+        expr: max(tahaqquq_queue_oldest_due_seconds) > 120
+        labels: { severity: critical }
+        annotations:
+          summary: Jobs are waiting and nothing picks them up
+          description: The oldest due job has waited {{ $value | humanizeDuration }}. The worker is stopped, stuck or overloaded.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#queuestalled
+
+      - alert: DeadJobs
+        expr: max(tahaqquq_queue_jobs{status="dead"}) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: Some jobs failed every retry
+          description: "Dead jobs: {{ $value }}. Their work is not done and will not be retried without help."
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#deadjobs
+
+      - alert: ApiErrors
+        expr: |
+          sum(rate(tahaqquq_http_requests_total{status="5xx",route!~"/api/health/.*"}[5m]))
+          / sum(rate(tahaqquq_http_requests_total{route!~"/api/health/.*"}[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: The API is failing requests
+          description: "{{ $value | humanizePercentage }} of requests ended in a server error over the last 5 minutes."
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apierrors
+
+      - alert: ApiSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(tahaqquq_http_request_duration_seconds_bucket{route!~"/api/health/.*"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: The API is slow
+          description: 95% of requests finish within {{ $value | humanizeDuration }}. The limit is 1 second.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#apislow
+
+      - alert: WebhooksFailing
+        expr: |
+          sum(increase(tahaqquq_webhook_deliveries_total{result!="delivered"}[15m])) > 5
+          and
+          sum(increase(tahaqquq_webhook_deliveries_total{result!="delivered"}[15m]))
+          / sum(increase(tahaqquq_webhook_deliveries_total[15m])) > 0.5
+        labels: { severity: warning }
+        annotations:
+          summary: Most webhook deliveries are failing
+          description: More than half of the webhook attempts in the last 15 minutes failed. Other systems are missing payment changes.
+          runbook_url: https://github.com/jawad-sakher99/tahaqquq/blob/main/docs/RUNBOOK.md#webhooksfailing
