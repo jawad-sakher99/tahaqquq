@@ -22,6 +22,7 @@ import {
 } from "@/lib/organisation";
 import { saveReturnPath } from "@/lib/returnPath";
 import { useSession } from "@/lib/session";
+import { useLiveUpdates } from "@/lib/useLiveUpdates";
 import { Button } from "./Button";
 import { ErrorNotice } from "./ErrorNotice";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -91,6 +92,7 @@ function Shell({ organisations }: { organisations: OrganisationSummary[] }) {
   const { t } = useTranslation("organisations");
   const { user } = useSession();
   const organisation = useOrganisation();
+  useLiveUpdates(organisation.id);
   const { key: page } = useLocation();
   const main = useRef<HTMLElement>(null);
   // Remembering the page it was opened on closes the menu by itself after a navigation.
