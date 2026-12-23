@@ -1,0 +1,12 @@
+# Name of a Secret with the key POSTGRES_PASSWORD, which is also part of the app's DATABASE_URL.
+existingSecret: tahaqquq
+postgres:
+  image: postgres:16-alpine
+  storage: 1Gi
+mailpit:
+  image: axllent/mailpit:v1.34.1
+  # The page to read mails. Off without a host. The mails hold sign-in and reset links, so it needs an annotation that asks for a sign-in.
+  ingress:
+    host: ""
+    className: traefik
+    annotations: {}

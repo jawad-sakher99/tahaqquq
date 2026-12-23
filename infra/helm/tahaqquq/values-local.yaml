@@ -1,0 +1,12 @@
+# For the k3d cluster in infra/k3d, together with the chart infra/helm/local-services.
+publicUrl: http://localhost:28080
+emailFrom: Tahaqquq <no-reply@tahaqquq.example>
+smtp:
+  host: mailpit
+  port: 1025
+  starttls: false
+networkPolicy:
+  databasePeers:
+    - podSelector: { matchLabels: { app.kubernetes.io/component: postgres } }
+  smtpPeers:
+    - podSelector: { matchLabels: { app.kubernetes.io/component: mailpit } }

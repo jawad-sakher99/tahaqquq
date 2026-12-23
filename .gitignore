@@ -29,6 +29,7 @@ test-results/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 
 # Editors and systems
 .idea/
