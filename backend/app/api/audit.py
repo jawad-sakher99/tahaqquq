@@ -53,7 +53,7 @@ class ChainReportOut(BaseModel):
 def list_audit_events(
     member: AuditReader,
     session: SessionDep,
-    action: str | None = None,
+    action: Annotated[str | None, Query(max_length=100, pattern=r"^[a-z_.]*$")] = None,
     actor: uuid.UUID | None = None,
     target: uuid.UUID | None = None,
     from_date: Annotated[date | None, Query(alias="from")] = None,

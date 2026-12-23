@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
 from app.core.money import PositiveMoney, format_money
+from app.core.permissions import Permission
 from app.models import Collection, PaymentRequest, PriceOption
 from app.models.collections import CollectionStatus
 from app.services import audit
 from app.services.allocations import request_matching
+from app.services.organisations import hold_permission
 from app.services.status import ZERO, balances
 
 PAGE_SIZE = 50
@@ -200,6 +202,7 @@ def _check_kept(collection: Collection) -> None:
 def create_collection(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, data: CollectionInput
 ) -> CollectionView:
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     _check_dates(data)
     collection = Collection(
         organisation_id=organisation_id,
@@ -262,6 +265,7 @@ def update_collection(
     collection_id: uuid.UUID,
     data: CollectionInput,
 ) -> CollectionView:
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     collection = find_collection(session, organisation_id, collection_id, lock=True)
     _check_kept(collection)
     _check_dates(data)
@@ -305,6 +309,7 @@ def open_collection(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, collection_id: uuid.UUID
 ) -> CollectionView:
     """Opens a draft or reopens a closed collection. Opening an open one changes nothing."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     collection = find_collection(session, organisation_id, collection_id, lock=True)
     _check_kept(collection)
     _check_ready(collection.cliq_alias, len(_options(session, organisation_id, [collection.id])))
@@ -319,6 +324,7 @@ def open_collection(
 def close_collection(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, collection_id: uuid.UUID
 ) -> CollectionView:
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     collection = find_collection(session, organisation_id, collection_id, lock=True)
     if collection.status == "draft":
         raise AppError(409, "collection_not_open", "Only an open collection can be closed.")

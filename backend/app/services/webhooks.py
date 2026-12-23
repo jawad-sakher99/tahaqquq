@@ -21,10 +21,12 @@ from app.core.db import get_sessionmaker
 from app.core.errors import AppError, not_found
 from app.core.metrics import count_webhook
 from app.core.money import format_money
+from app.core.permissions import Permission
 from app.jobs.queue import enqueue, handler
 from app.models import WebhookDelivery, WebhookEndpoint
 from app.services import audit, rate_limit, safe_http
 from app.services.encryption import decrypt, encrypt
+from app.services.organisations import lock_for
 from app.services.request_summary import summaries
 
 logger = logging.getLogger(__name__)
@@ -95,13 +97,15 @@ def create_endpoint(
     session: Session, *, organisation_id: uuid.UUID, actor_id: uuid.UUID, url: str
 ) -> tuple[WebhookEndpoint, str]:
     """The string is the signing secret. It is shown once."""
+    checked = _check_url(url)  # before the lock, because it waits for DNS
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     if len(list_endpoints(session, organisation_id)) >= MAX_ENDPOINTS:
         raise AppError(409, "webhook_limit", "Delete a webhook you no longer use first.")
     secret = "whsec_" + secrets.token_urlsafe(32)
     endpoint = WebhookEndpoint(
         id=uuid.uuid4(),
         organisation_id=organisation_id,
-        url=_check_url(url),
+        url=checked,
         secret_encrypted=encrypt(_SECRET_PURPOSE, secret),
         events=[PAYMENT_UPDATED],
         created_by=actor_id,
@@ -123,6 +127,7 @@ def update_endpoint(
     enabled: bool | None,
 ) -> WebhookEndpoint:
     checked = _check_url(url) if url is not None else None
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     endpoint = get_endpoint(session, organisation_id, endpoint_id, lock=True)
     was_enabled = endpoint.disabled_at is None
     url_changed = checked is not None and checked != endpoint.url
@@ -148,6 +153,7 @@ def delete_endpoint(
     session: Session, *, organisation_id: uuid.UUID, actor_id: uuid.UUID, endpoint_id: uuid.UUID
 ) -> None:
     """Its delivery log goes with it, and waiting jobs find nothing to send."""
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     endpoint = get_endpoint(session, organisation_id, endpoint_id, lock=True)
     session.delete(endpoint)
     _audit(session, endpoint, actor_id, "webhook.deleted")

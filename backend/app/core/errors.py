@@ -38,7 +38,13 @@ def not_found() -> AppError:
     return AppError(404, "not_found", "The record does not exist.")
 
 
-_HTTP_CODES = {401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed"}
+_HTTP_CODES = {
+    401: "unauthenticated",
+    403: "forbidden",
+    404: "not_found",
+    405: "method_not_allowed",
+    413: "file_too_large",
+}
 
 
 def _response(

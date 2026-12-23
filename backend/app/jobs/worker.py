@@ -94,7 +94,8 @@ def _claim() -> Job | None:
                     and_(Job.status == "running", Job.leased_until < func.now()),
                 )
             )
-            .order_by(Job.run_after)
+            # Webhooks last: a slow receiver holds the worker for 10 seconds, and imports and matching must not wait.
+            .order_by(Job.type == "deliver_webhook", Job.run_after)
             .limit(1)
             .with_for_update(skip_locked=True)
         )

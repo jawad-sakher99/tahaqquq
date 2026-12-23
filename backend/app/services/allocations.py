@@ -19,9 +19,11 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
 from app.core.money import format_money
+from app.core.permissions import Permission
 from app.jobs.queue import enqueue
 from app.models import Allocation, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
+from app.services.organisations import hold_permission
 from app.services.status import ZERO, balances
 from app.services.webhooks import emit_payment_changed
 
@@ -220,6 +222,7 @@ def confirm(
 
     A person may also pay a cancelled, closed or already paid request: the money did arrive.
     """
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     request_ids = {request_id for request_id, _ in shares}
     if len(request_ids) != len(shares):
         raise AppError(422, "duplicate_request", "The same payment is in the list twice.")
@@ -278,6 +281,7 @@ def reverse(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, allocation_id: uuid.UUID
 ) -> None:
     """Undo. The allocation stays as reversed, and its money returns to the review queue."""
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     allocation = session.scalar(
         select(Allocation).where(
             Allocation.organisation_id == organisation_id, Allocation.id == allocation_id
@@ -344,6 +348,7 @@ def record_refund(
     note: str,
 ) -> RefundRecord:
     """Notes that the organiser returned money outside Tahaqquq, never more than what was paid."""
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     if not lock_requests(session, organisation_id, [request_id]):
         raise not_found()
     allocated, refunded = _request_balance(session, organisation_id, request_id)
@@ -377,6 +382,7 @@ def reject(
     request_ids: set[uuid.UUID],
 ) -> None:
     """Remembers that these requests do not belong to the transfer. Rejecting twice is fine."""
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     _lock_transaction(session, organisation_id, transaction_id)
     suggestions = session.scalars(
         select(MatchSuggestion)
@@ -424,6 +430,7 @@ def dismiss(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, transaction_id: uuid.UUID
 ) -> None:
     """The transfer, or what is left of it, has nothing to do with any collection."""
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     transaction, remaining = _lock_transaction(session, organisation_id, transaction_id)
     if transaction.direction != "in":
         raise _not_incoming()
@@ -451,6 +458,7 @@ def dismiss(
 def restore(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, transaction_id: uuid.UUID
 ) -> None:
+    hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     transaction, _ = _lock_transaction(session, organisation_id, transaction_id)
     if transaction.dismissed_at is None:
         return

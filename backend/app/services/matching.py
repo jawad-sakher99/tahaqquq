@@ -31,6 +31,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.core.metrics import count_match
 from app.jobs.queue import handler
 from app.matching import engine
+from app.matching.reference import find_codes
 from app.models import (
     Allocation,
     Collection,
@@ -67,8 +68,8 @@ class _OpenTransaction:
 @dataclass(frozen=True)
 class _Request:
     facts: engine.Request
-    # Money went back, so new money for it may be a mistake or a second try. A person decides.
-    refunded: bool
+    # Money went back, or the same amount came before: new money may be a mistake, or one transfer imported twice.
+    needs_person: bool
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,11 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
         ),
     )
 
+    returned = (
+        _returned_codes(session, organisation_id)
+        if any(decision.outcome == "confirm" for decision in decisions)
+        else set()
+    )
     confirmations: dict[uuid.UUID, tuple[uuid.UUID, _Suggestion]] = {}
     postponed: set[uuid.UUID] = set()
     wanted: dict[uuid.UUID, dict[uuid.UUID, _Suggestion]] = {}
@@ -116,7 +122,7 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
             for c in decision.candidates
         }
         if decision.outcome == "confirm" and _is_certain(
-            transactions[decision.transaction_id], requests, suggestions
+            transactions[decision.transaction_id], requests, suggestions, returned
         ):
             if len(confirmations) < MAX_CONFIRMATIONS:
                 confirmations[decision.transaction_id] = next(iter(suggestions.items()))
@@ -190,6 +196,7 @@ def _is_certain(
     transaction: _OpenTransaction,
     requests: dict[uuid.UUID, _Request],
     suggestions: dict[uuid.UUID, _Suggestion],
+    returned: set[str],
 ) -> bool:
     """Checks the engine's answer once more and adds what the engine cannot know. Anything else goes to a person."""
     if len(suggestions) != 1 or transaction.touched:
@@ -197,10 +204,23 @@ def _is_certain(
     ((request_id, suggestion),) = suggestions.items()
     request = requests[request_id]
     return (
-        not request.refunded
+        not request.needs_person
+        and request.facts.reference not in returned
         and request.facts.state == "open"
         and request.facts.due == suggestion.amount == transaction.facts.amount
     )
+
+
+def _returned_codes(session: Session, organisation_id: uuid.UUID) -> set[str]:
+    """Codes that money going out carries: the transfer was sent back, or the organiser refunded it."""
+    notes = session.scalars(
+        select(Transaction.note).where(
+            Transaction.organisation_id == organisation_id,
+            Transaction.direction == "out",
+            Transaction.note != "",
+        )
+    )
+    return {code for note in notes for code in find_codes(note)}
 
 
 def _auto_confirm(session: Session, organisation_id: uuid.UUID) -> bool | None:
@@ -272,6 +292,12 @@ def _requests(
 ) -> dict[uuid.UUID, _Request]:
     """Cancelled, closed and paid ones too: money that arrives for them must be explained."""
     balance = balances()
+    # Undone confirmations count too. Another file layout gives the same bank row a second identity.
+    same_amount_before = exists().where(
+        Allocation.request_id == PaymentRequest.id,
+        Transaction.id == Allocation.transaction_id,
+        Transaction.amount == PaymentRequest.amount_due - balance.c.paid,
+    )
     rows = session.execute(
         select(
             PaymentRequest.id,
@@ -284,6 +310,7 @@ def _requests(
             Collection.closes_at,
             balance.c.paid,
             balance.c.refunded,
+            same_amount_before.label("same_amount_before"),
         )
         .join(Collection, Collection.id == PaymentRequest.collection_id)
         .join(balance, balance.c.request_id == PaymentRequest.id)
@@ -309,7 +336,7 @@ def _requests(
                 opens_at=row.opens_at,
                 closes_at=row.closes_at,
             ),
-            refunded=row.refunded > 0,
+            needs_person=row.refunded > 0 or row.same_amount_before,
         )
     return requests
 
