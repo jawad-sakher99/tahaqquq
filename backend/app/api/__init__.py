@@ -10,10 +10,12 @@ from app.api import (
     organisations,
     payment_requests,
     public_payments,
+    review,
 )
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
+api_router.include_router(review.router)
 api_router.include_router(public_payments.router)
 api_router.include_router(collections.router)
 api_router.include_router(audit.router)
