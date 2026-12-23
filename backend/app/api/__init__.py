@@ -1,10 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api import (
     api_keys,
     audit,
     auth,
     collections,
+    demo,
     health,
     imports,
     invitations,
@@ -18,7 +19,8 @@ from app.api import (
     webhooks,
 )
 
-api_router = APIRouter(prefix="/api")
+api_router = APIRouter(prefix="/api", dependencies=[Depends(demo.refuse_in_demo)])
+api_router.include_router(demo.router)
 api_router.include_router(health.router)
 api_router.include_router(review.router)
 api_router.include_router(public_payments.router)

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
+import { DemoBanner } from "@/features/demo/DemoBanner";
 import { useErrorMessage } from "@/lib/useErrorMessage";
 import { useSession, useSignOut } from "@/lib/session";
 import { Button, buttonClass } from "./Button";
@@ -44,6 +45,7 @@ export function PublicLayout() {
       >
         {t("skipToContent")}
       </a>
+      <DemoBanner />
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
         <Link to="/" className="text-carbon rounded-sm text-xl font-bold">
           {t("appName")}

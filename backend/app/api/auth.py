@@ -16,8 +16,9 @@ from starlette.datastructures import Headers
 from app.api.deps import CurrentUser, check_csrf, client_ip
 from app.core.config import get_settings
 from app.core.db import SessionDep
-from app.core.errors import AppError
+from app.core.errors import AppError, not_found
 from app.core.security import ACCESS_COOKIE, ACCESS_TOKEN_LIFETIME, CSRF_COOKIE, REFRESH_COOKIE, new_token
+from app.models import User
 from app.models.accounts import Language
 from app.services import auth
 from app.services.rate_limit import hit
@@ -160,6 +161,20 @@ def reset_password(body: ResetIn, session: SessionDep, response: Response) -> No
 def sign_in(body: SignInIn, request: Request, session: SessionDep, response: Response) -> UserOut:
     _limit(session, request, "sign_in", body.email, per_pair=10, per_ip=50, per_email=100)
     user, tokens = auth.sign_in(session, body.email, body.password)
+    return _signed_in(response, user, tokens)
+
+
+@router.post("/demo")
+def sign_in_to_demo(request: Request, session: SessionDep, response: Response) -> UserOut:
+    """No password: it can only open the shared demo account, and only while DEMO_MODE is on."""
+    if not get_settings().demo_mode:
+        raise not_found()
+    hit(session, f"demo:ip:{client_ip(request)}", 30, _HOUR)
+    user, tokens = auth.sign_in_to_demo(session)
+    return _signed_in(response, user, tokens)
+
+
+def _signed_in(response: Response, user: User, tokens: auth.Tokens) -> UserOut:
     _set_session_cookies(response, tokens)
     _set_cookie(response, CSRF_COOKIE, new_token(), auth.SESSION_LIFETIME)
     return UserOut.model_validate(user)

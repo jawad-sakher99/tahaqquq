@@ -1,0 +1,35 @@
+# The public live demo on Render: one free web service, no paid feature. See docs/LIVE_DEMO.md.
+# DATABASE_URL is asked for once in the dashboard. Give the demo a database of its own, never one with real data.
+services:
+  - type: web
+    name: tahaqquq
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/docker/single.Dockerfile
+    dockerContext: .
+    # No preDeployCommand: it needs a paid plan. The image's own command runs `alembic upgrade head` and then the API.
+    autoDeployTrigger: checksPass
+    # Does not touch the database, so a short database outage does not restart the service.
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: WORKER_EMBEDDED
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      # The service's own https://….onrender.com address.
+      - key: PUBLIC_URL
+        fromService:
+          type: web
+          name: tahaqquq
+          envVarKey: RENDER_EXTERNAL_URL
+      # Render adds to X-Forwarded-For and keeps what the visitor sent. Users report three entries added by Cloudflare
+      # and Render, but Render does not document the number. docs/LIVE_DEMO.md says how to check it after a deploy.
+      - key: TRUSTED_PROXY_COUNT
+        value: "3"

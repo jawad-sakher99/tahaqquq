@@ -3,6 +3,8 @@ import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
+import { SampleStatements } from "@/features/demo/SampleStatements";
+import { useDemoMode } from "@/features/demo/config";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
@@ -26,6 +28,7 @@ export function FilePicker({ onUploaded }: { onUploaded: (upload: Upload) => voi
   const { t } = useTranslation("imports");
   const { id } = useOrganisation();
   const input = useRef<HTMLInputElement>(null);
+  const { isDemo } = useDemoMode();
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -52,6 +55,14 @@ export function FilePicker({ onUploaded }: { onUploaded: (upload: Upload) => voi
     choose(Array.from(event.dataTransfer.files));
   }
 
+  if (isDemo) {
+    return (
+      <>
+        <SampleStatements busy={upload.isPending} onChoose={(file) => choose([file])} />
+        {upload.isError && <ImportError error={upload.error} />}
+      </>
+    );
+  }
   return (
     <section aria-labelledby="import-file" className="grid gap-4">
       <div
