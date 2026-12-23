@@ -26,10 +26,12 @@ from app.importing.mapping import (
 from app.importing.statement import (
     BadRow,
     StatementRow,
+    StoredRow,
     check_row_count,
     edge_days,
     interpret,
     is_partial_day,
+    may_repeat,
 )
 from app.importing.values import AMMAN
 from app.jobs.queue import enqueue, handler
@@ -148,7 +150,10 @@ def preview(session: Session, organisation_id: uuid.UUID, import_id: uuid.UUID, 
     )
     stored = _stored_without_reference(session, organisation_id, edge_days(valid))
     partial = is_partial_day(valid, stored, datetime.now(AMMAN).date())
-    return Preview(valid, bad, duplicates or 0, ["partial_day"] if partial else [])
+    warnings = ["partial_day"] if partial else []
+    if may_repeat(valid, _stored_between(session, organisation_id, valid)):
+        warnings.append("may_repeat")
+    return Preview(valid, bad, duplicates or 0, warnings)
 
 
 def start(
@@ -399,6 +404,30 @@ def _stored_without_reference(
             )
         )
     return stored
+
+
+def _stored_between(
+    session: Session, organisation_id: uuid.UUID, rows: list[StatementRow]
+) -> list[StoredRow]:
+    if not rows:
+        return []
+    days = [row.day for row in rows]
+    stored = session.execute(
+        select(
+            Transaction.booked_at,
+            Transaction.amount,
+            Transaction.direction,
+            Transaction.sender_name,
+            Transaction.note,
+            Transaction.bank_reference,
+            Transaction.fingerprint,
+        ).where(
+            Transaction.organisation_id == organisation_id,
+            Transaction.booked_at >= datetime.combine(min(days), time(), AMMAN),
+            Transaction.booked_at < datetime.combine(max(days) + timedelta(days=1), time(), AMMAN),
+        )
+    )
+    return [StoredRow(*row) for row in stored]
 
 
 def _insert(session: Session, statement: StatementImport, rows: list[StatementRow]) -> int:

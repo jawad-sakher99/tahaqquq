@@ -82,7 +82,8 @@
     "layoutHint": "For example, “Main account”. Next time, a statement with the same titles skips the column step.",
     "import_one": "Import {{count}} row",
     "import_other": "Import {{count}} rows",
-    "changeColumns": "Change columns"
+    "changeColumns": "Change columns",
+    "mayRepeat": "Some of these transfers look like ones you imported before, but with other columns. Importing them would show the same money twice. Go back and choose the same columns as last time."
   },
   "table": {
     "line": "Line",

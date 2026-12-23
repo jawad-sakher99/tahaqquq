@@ -79,6 +79,11 @@ export function PreviewStep({ upload, mapping, onChangeColumns, onStarted, cance
             ))}
           </dl>
 
+          {data.warnings.includes("may_repeat") && (
+            <Notice tone="warning">
+              <p>{t("preview.mayRepeat")}</p>
+            </Notice>
+          )}
           {data.warnings.includes("partial_day") && (
             <Notice tone="warning">
               <p className="font-medium">{t("preview.partialDayTitle")}</p>

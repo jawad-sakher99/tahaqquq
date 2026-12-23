@@ -187,3 +187,32 @@ def is_partial_day(rows: list[StatementRow], stored: set[str], today: date) -> b
     """
     days = edge_days(rows)
     return bool(days) and (max(days) >= today or not stored <= {row.fingerprint for row in rows})
+
+
+@dataclass(frozen=True, slots=True)
+class StoredRow:
+    booked_at: datetime
+    amount: Decimal
+    direction: str
+    sender_name: str
+    note: str
+    bank_reference: str | None
+    fingerprint: str
+
+
+def may_repeat(rows: list[StatementRow], stored: list[StoredRow]) -> bool:
+    """Whether a new row looks like a transfer that an earlier import brought with other columns.
+
+    Other columns give other fingerprints, so such a transfer would be stored twice. Stored rows that this file also
+    has under the same fingerprint are recognised as duplicates already and say nothing here.
+    """
+
+    def traces(row: StatementRow | StoredRow) -> set[tuple[date, Decimal, str, str]]:
+        day = row.booked_at.astimezone(AMMAN).date()
+        texts = {_same(text) for text in (row.sender_name, row.note, row.bank_reference or "")} - {""}
+        return {(day, row.amount, row.direction, text) for text in texts}
+
+    in_file = {row.fingerprint for row in rows}
+    known = {row.fingerprint for row in stored}
+    earlier = {trace for row in stored if row.fingerprint not in in_file for trace in traces(row)}
+    return any(not earlier.isdisjoint(traces(row)) for row in rows if row.fingerprint not in known)
