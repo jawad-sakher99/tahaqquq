@@ -4,3 +4,4 @@
 *.ico binary
 *.woff2 binary
 *.xlsx binary
+backend/app/api/__init__.py merge=union

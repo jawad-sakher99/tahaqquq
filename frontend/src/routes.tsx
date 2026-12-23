@@ -1,14 +1,7 @@
 import type { RouteObject } from "react-router";
 import { NotFound } from "@/components/NotFound";
 import { PublicLayout } from "@/components/PublicLayout";
-
-/** Every feature with pages has a routes.tsx that exports `publicRoutes`, `appRoutes` (signed in) or both. */
-interface FeatureRoutes {
-  publicRoutes?: RouteObject[];
-  appRoutes?: RouteObject[];
-}
-
-const features = Object.values(import.meta.glob<FeatureRoutes>("./features/*/routes.tsx", { eager: true }));
+import { features } from "@/lib/navigation";
 
 export const routes: RouteObject[] = [
   {

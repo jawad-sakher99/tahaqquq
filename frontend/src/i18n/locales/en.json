@@ -16,6 +16,7 @@
     "invalid_input": "Some fields are not valid. Check them and try again.",
     "not_found": "This item does not exist or is no longer available.",
     "unauthenticated": "Your session ended. Sign in again.",
+    "csrf_failed": "This page is out of date. Reload it and try again.",
     "forbidden": "You do not have permission to do this.",
     "unknown": "The request could not be completed. Try again, and if it keeps failing send us the number {{requestId}}."
   }

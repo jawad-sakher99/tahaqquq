@@ -37,6 +37,12 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** The server checks that this header matches the cookie. Another site cannot read the cookie. */
+function csrfHeader(): Record<string, string> {
+  const token = /(?:^|; )tq_csrf=([^;]+)/.exec(document.cookie)?.[1];
+  return token ? { "X-CSRF-Token": decodeURIComponent(token) } : {};
+}
+
 /** Calls the API. `path` starts after /api, for example `/collections`. */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers, signal } = options;
@@ -46,6 +52,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     credentials: "same-origin",
     headers: {
       ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
+      ...(method !== "GET" ? csrfHeader() : {}),
       ...headers,
     },
   };
