@@ -1,20 +1,16 @@
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
+import { Amount } from "@/components/Amount";
 import { buttonClass } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { INPUT_CLASS } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatAmount } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
-import { Amount } from "./Amount";
-import {
-  isPositive,
-  useCollectionReport,
-  useDashboard,
-  type CollectionReport,
-  type RequestSummary,
-} from "./api";
+import type { RequestSummary } from "@/lib/payments";
+import { isPositive, useCollectionReport, useDashboard, type CollectionReport } from "./api";
 import { DownloadButton } from "./DownloadButton";
 import { ProgressBar } from "./ProgressBar";
 import { ReminderButton } from "./ReminderButton";
@@ -33,13 +29,11 @@ export function PayersReport() {
   const selected = params.get("collection") ?? collections[0]?.id;
   if (!selected) {
     return (
-      <section className="grid max-w-prose justify-items-start gap-4 py-6">
-        <h2 className="text-xl">{t("noCollections.title")}</h2>
-        <p className="text-ink-soft">{t("noCollections.body")}</p>
+      <EmptyState title={t("noCollections.title")} body={t("noCollections.body")}>
         <Link to={`/app/${id}/collections`} className={buttonClass()}>
           {t("noCollections.action")}
         </Link>
-      </section>
+      </EmptyState>
     );
   }
   return (
@@ -74,13 +68,11 @@ function Report({ collectionId }: { collectionId: string }) {
   const { data } = report;
   if (data.items.length === 0) {
     return (
-      <section className="grid max-w-prose justify-items-start gap-4">
-        <h2 className="text-xl">{t("noPayers.title")}</h2>
-        <p className="text-ink-soft">{t("noPayers.body")}</p>
+      <EmptyState title={t("noPayers.title")} body={t("noPayers.body")}>
         <Link to={`/app/${id}/collections/${data.id}`} className={buttonClass()}>
           {t("noPayers.action")}
         </Link>
-      </section>
+      </EmptyState>
     );
   }
   // The API puts those who still owe first.

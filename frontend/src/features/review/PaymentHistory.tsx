@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
@@ -8,22 +8,22 @@ import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/cx";
-import { formatAmount, formatDate, formatDateTime } from "@/lib/format";
+import { formatAmount, formatDate, formatDateTime, isolate } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import { organisationPath, useHistory, useRefreshOrganisation } from "./api";
 import { fromFils, toFils } from "./fils";
-import { isolate } from "./text";
 
 /** The bank money given to one payment request, and the refunds recorded for it. */
 export function PaymentHistory({ requestId }: { requestId: string }) {
   const { t, i18n } = useTranslation("review");
   const organisation = useOrganisation();
   const canReview = organisation.can("review");
-  const errorMessage = useErrorMessage("review");
   const refresh = useRefreshOrganisation(organisation.id);
   const history = useHistory(organisation.id, requestId);
   const [refunding, setRefunding] = useState(false);
+  // The buttons below disappear when they are done, and the focus goes to the heading above them.
+  const received = useRef<HTMLHeadingElement>(null);
+  const refunded = useRef<HTMLHeadingElement>(null);
 
   const reverse = useMutation({
     // Without a connection, fail at once instead of sending it later.
@@ -47,7 +47,9 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
   return (
     <div className="grid gap-6">
       <section className="grid gap-2">
-        <h3>{t("history.received")}</h3>
+        <h3 ref={received} tabIndex={-1} className="text-lg outline-none">
+          {t("history.received")}
+        </h3>
         {allocations.length === 0 && <p className="text-ink-soft">{t("history.none")}</p>}
         <ul className="divide-rule divide-y">
           {allocations.map(({ id, amount, source, created_at, reversed_at, booked_at, bank_reference }) => (
@@ -73,9 +75,9 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
                 <Button
                   variant="quiet"
                   busy={reverse.isPending && reverse.variables === id}
-                  disabled={reverse.isPending}
+                  disabled={reverse.isPending && reverse.variables !== id}
                   aria-label={t("history.undoOne", { amount: formatAmount(amount) })}
-                  onClick={() => reverse.mutate(id)}
+                  onClick={() => reverse.mutate(id, { onSuccess: () => received.current?.focus() })}
                 >
                   {t("undo")}
                 </Button>
@@ -86,11 +88,13 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
         <div aria-live="polite">
           {reverse.isSuccess && <p className="text-matched">{t("history.undone")}</p>}
         </div>
-        {reverse.isError && <Notice tone="problem">{errorMessage(reverse.error)}</Notice>}
+        {reverse.isError && <ErrorNotice error={reverse.error} namespace="review" />}
       </section>
 
       <section className="grid gap-2">
-        <h3>{t("history.refunds")}</h3>
+        <h3 ref={refunded} tabIndex={-1} className="text-lg outline-none">
+          {t("history.refunds")}
+        </h3>
         {refunds.length === 0 && <p className="text-ink-soft">{t("history.noRefunds")}</p>}
         <ul className="divide-rule divide-y">
           {refunds.map(({ id, amount, note, created_at }) => (
@@ -110,7 +114,14 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
         {canReview &&
           paid > 0 &&
           (refunding ? (
-            <RefundForm requestId={requestId} paid={paid} onClose={() => setRefunding(false)} />
+            <RefundForm
+              requestId={requestId}
+              paid={paid}
+              onClose={() => {
+                setRefunding(false);
+                refunded.current?.focus();
+              }}
+            />
           ) : (
             <Button variant="secondary" className="justify-self-start" onClick={() => setRefunding(true)}>
               {t("refund.open")}
@@ -124,7 +135,6 @@ export function PaymentHistory({ requestId }: { requestId: string }) {
 function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: number; onClose: () => void }) {
   const { t } = useTranslation("review");
   const organisation = useOrganisation();
-  const errorMessage = useErrorMessage("review");
   const refresh = useRefreshOrganisation(organisation.id);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -157,7 +167,8 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
-        if (fils && !problem && !record.isPending) record.mutate(fromFils(fils));
+        if (!fils || problem) event.currentTarget.querySelector("input")?.focus();
+        else if (!record.isPending) record.mutate(fromFils(fils));
       }}
     >
       <Notice tone="warning">
@@ -182,13 +193,13 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      {record.isError && <Notice tone="problem">{errorMessage(record.error)}</Notice>}
+      {record.isError && <ErrorNotice error={record.error} namespace="review" />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" busy={record.isPending}>
           {t("refund.submit")}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          {t("refund.cancel")}
+          {t("cancel")}
         </Button>
       </div>
     </form>

@@ -58,7 +58,7 @@
     },
     "invitation": {
       "created": "Someone was invited",
-      "revoked": "An invitation was withdrawn"
+      "revoked": "An invitation was cancelled"
     },
     "collection": {
       "created": "A collection was created",
@@ -66,7 +66,7 @@
       "opened": "A collection was opened",
       "closed": "A collection was closed",
       "personal_data_deleted": "A collection's personal data was deleted",
-      "personal_data_exported": "A collection's personal data was exported"
+      "personal_data_exported": "A collection's personal data was downloaded"
     },
     "payment_request": {
       "created": "A payer was added",
@@ -89,7 +89,7 @@
       "rejected": "A suggested match was rejected"
     },
     "transaction": {
-      "dismissed": "A transfer was set aside",
+      "dismissed": "A transfer was dismissed",
       "restored": "A transfer was returned to review"
     },
     "refund": {
@@ -117,7 +117,7 @@
     "closes_at": "Closes",
     "collection_id": "Collection ID",
     "count": "Count",
-    "dismissed": "Set aside",
+    "dismissed": "Dismissed",
     "duplicate_rows": "Rows already imported",
     "events": "Events",
     "expires_at": "Expires",
@@ -128,7 +128,7 @@
     "payers": "Payers",
     "price_option_id": "Price option ID",
     "price_options": "Prices",
-    "reference": "Reference code",
+    "reference": "Code",
     "request_id": "Payment request ID",
     "reversed": "Undone",
     "role": "Role",

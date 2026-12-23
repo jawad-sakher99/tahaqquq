@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
@@ -9,8 +10,6 @@ import { Notice } from "@/components/Notice";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useOrganisation, type Role } from "@/lib/organisation";
-import { ConfirmDialog } from "./ConfirmDialog";
-import { Problem } from "./Problem";
 import { RoleSelect } from "./RoleSelect";
 
 interface Invitation {
@@ -68,7 +67,7 @@ export function Invitations() {
           />
           <RoleSelect value={role} onChange={setRole} />
         </div>
-        {invite.isError && <Problem error={invite.error} />}
+        {invite.isError && <ErrorNotice error={invite.error} namespace="organisations" />}
         {invite.isSuccess && (
           <Notice tone="success">
             {t("invitations.sent")} <bdi dir="ltr">{invite.data.email}</bdi>
@@ -128,6 +127,7 @@ export function Invitations() {
       )}
       {cancelling && (
         <ConfirmDialog
+          namespace="organisations"
           title={t("invitations.cancelTitle")}
           action={t("invitations.cancel")}
           busy={cancel.isPending}

@@ -4,12 +4,13 @@ import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { StatusBadge } from "@/components/StatusBadge";
 import { cx } from "@/lib/cx";
-import { formatAmount, formatDate } from "@/lib/format";
-import type { RequestSummary, Suggestion, Transaction } from "./api";
+import { formatAmount, formatDate, isolate } from "@/lib/format";
+import type { RequestSummary } from "@/lib/payments";
+import type { Suggestion, Transaction } from "./api";
 import { fromFils, toFils } from "./fils";
 import { noteParts } from "./noteParts";
 import { KeyCap } from "./ShortcutsDialog";
-import { isolate, reasonValues } from "./text";
+import { reasonValues } from "./text";
 
 /** The statement row and the slips below it share these columns, so code sits under code and amount under amount. */
 const COLUMNS =

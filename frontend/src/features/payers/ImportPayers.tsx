@@ -10,6 +10,8 @@ import { downloadCsv } from "./csv";
 
 const SHOWN_LINES = 100;
 
+const focusOnce = (element: HTMLElement | null) => element?.focus();
+
 /** The column names stay in English in both languages, because other tools read this file. */
 function download(payers: ImportedPayer[]) {
   downloadCsv("tahaqquq-payers.csv", [
@@ -36,7 +38,8 @@ export function ImportPayers({ collectionId, onClose }: { collectionId: string; 
   if (send.data) {
     const { items, ignored_columns: ignored } = send.data;
     return (
-      <div className="grid gap-4">
+      // The form that had the focus is gone.
+      <div ref={focusOnce} tabIndex={-1} className="grid gap-4 outline-none">
         <Notice tone="success">
           <p className="font-medium">{t("import.done", { count: items.length })}</p>
         </Notice>

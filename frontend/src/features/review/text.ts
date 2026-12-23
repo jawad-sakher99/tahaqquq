@@ -1,8 +1,6 @@
-import { formatAmount } from "@/lib/format";
-import type { Reason, RequestSummary, Transaction } from "./api";
-
-/** Keeps a name or a code in one piece inside a sentence that runs in the other direction. */
-export const isolate = (text: string) => `\u2068${text}\u2069`;
+import { formatAmount, isolate } from "@/lib/format";
+import type { RequestSummary } from "@/lib/payments";
+import type { Reason, Transaction } from "./api";
 
 const AMOUNT = /^\d+\.\d{3}$/;
 

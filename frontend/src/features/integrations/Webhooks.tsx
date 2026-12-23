@@ -1,11 +1,12 @@
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
-import { cx } from "@/lib/cx";
+import { Stamp } from "@/components/Stamp";
 import { useErrorMessage } from "@/lib/useErrorMessage";
 import {
   useCreateWebhook,
@@ -15,7 +16,6 @@ import {
   useWebhooks,
   type Webhook,
 } from "./api";
-import { Confirm } from "./Confirm";
 import { SecretOnce } from "./SecretOnce";
 
 export function Webhooks() {
@@ -96,12 +96,13 @@ function AddressForm({ initial = "", action, busy, error, onSave }: AddressFormP
 
 function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { t } = useTranslation("integrations");
-  const message = useErrorMessage("integrations");
   const update = useUpdateWebhook();
   const test = useSendTest();
   const remove = useDeleteWebhook();
   const [editing, setEditing] = useState(false);
-  const failed = test.error ?? remove.error ?? (editing ? null : update.error);
+  const [deleting, setDeleting] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const failed = test.error ?? (editing ? null : update.error);
 
   return (
     <li className="grid gap-3 px-4 py-4">
@@ -109,9 +110,9 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
         <bdi dir="ltr" className="min-w-0 font-semibold break-all">
           {webhook.url}
         </bdi>
-        <span className={cx("text-sm font-medium", webhook.enabled ? "text-matched" : "text-ink-soft")}>
+        <Stamp ink={webhook.enabled ? "matched" : "neutral"}>
           {t(webhook.enabled ? "webhooks.on" : "webhooks.off")}
-        </span>
+        </Stamp>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -132,6 +133,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
           <span className="sr-only"> {webhook.url}</span>
         </Button>
         <Button
+          ref={editButton}
           variant="quiet"
           aria-expanded={editing}
           onClick={() => {
@@ -142,13 +144,16 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
           {t(editing ? "cancel" : "webhooks.edit")}
           <span className="sr-only"> {webhook.url}</span>
         </Button>
-        <Confirm
-          action={t("webhooks.delete")}
-          what={webhook.url}
-          question={t("webhooks.deleteQuestion")}
-          busy={remove.isPending}
-          onConfirm={() => remove.mutate(webhook.id)}
-        />
+        <Button
+          variant="danger"
+          onClick={() => {
+            remove.reset();
+            setDeleting(true);
+          }}
+        >
+          {t("webhooks.delete")}
+          <span className="sr-only"> {webhook.url}</span>
+        </Button>
       </div>
       {editing && (
         <AddressForm
@@ -156,11 +161,37 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
           action={t("webhooks.save")}
           busy={update.isPending}
           error={update.error}
-          onSave={(url) => update.mutate({ id: webhook.id, url }, { onSuccess: () => setEditing(false) })}
+          onSave={(url) =>
+            update.mutate(
+              { id: webhook.id, url },
+              {
+                onSuccess: () => {
+                  setEditing(false);
+                  editButton.current?.focus(); // The form that had the focus is gone.
+                },
+              },
+            )
+          }
         />
       )}
       {test.isSuccess && <Notice>{t("webhooks.testSent")}</Notice>}
-      {failed && <Notice tone="problem">{message(failed)}</Notice>}
+      {failed && <ErrorNotice error={failed} namespace="integrations" />}
+      {deleting && (
+        <ConfirmDialog
+          namespace="integrations"
+          title={t("webhooks.deleteTitle")}
+          action={t("webhooks.delete")}
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(webhook.id)}
+          onClose={() => setDeleting(false)}
+        >
+          <p className="font-medium break-all">
+            <bdi dir="ltr">{webhook.url}</bdi>
+          </p>
+          <p>{t("webhooks.deleteQuestion")}</p>
+        </ConfirmDialog>
+      )}
     </li>
   );
 }

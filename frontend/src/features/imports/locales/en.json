@@ -1,10 +1,10 @@
 {
   "nav": "Statements",
   "title": "Bank statements",
-  "intro": "Add the statement from your bank. Tahaqquq compares its transfers with the payments you expect.",
+  "intro": "Import the statement from your bank. Tahaqquq compares its transfers with the payments you expect.",
   "cancel": "Cancel import",
   "file": {
-    "title": "Add a statement",
+    "title": "Import a statement",
     "hint": "Drop a CSV, text or Excel (.xlsx) file here, or choose one. Up to 5 MB.",
     "choose": "Choose a file",
     "reading": "Reading the file…",
@@ -22,7 +22,7 @@
   },
   "map": {
     "title": "Tell us what each column holds",
-    "intro": "Select the row with the column titles, then give each useful column a meaning. Include the transfer note if there is one: that is where payers write their reference code.",
+    "intro": "Select the row with the column titles, then give each useful column a meaning. Include the transfer note if there is one: that is where payers write their code.",
     "amountMode": "How does the statement show amounts?",
     "signed": "One column, with a minus sign for money out",
     "split": "Two columns, one for money in and one for money out",
@@ -90,8 +90,8 @@
     "date": "Date",
     "direction": "Direction",
     "amount": "Amount",
-    "sender": "Sender",
-    "note": "Note",
+    "sender": "Sender name",
+    "note": "Transfer note",
     "reference": "Bank reference"
   },
   "directions": {
@@ -130,11 +130,10 @@
   },
   "history": {
     "title": "Past imports",
-    "empty": "No statements yet. Add the first one above.",
+    "empty": "No statements yet. Import the first one above.",
     "emptyViewer": "No statements have been imported yet.",
     "unfinished": "The file was added, but its rows were not imported.",
-    "discard": "Discard",
-    "more": "Show more"
+    "discard": "Discard"
   },
   "status": {
     "uploaded": "Not finished",

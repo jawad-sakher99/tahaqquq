@@ -3,6 +3,9 @@ import type { Language } from "@/i18n";
 // Bank statements and reference codes use 0-9, so Arabic screens do too.
 const LOCALES: Record<Language, string> = { ar: "ar-JO-u-nu-latn", en: "en-GB" };
 
+/** Keeps a name or a code in one piece inside a sentence that runs in the other direction. */
+export const isolate = (text: string) => `\u2068${text}\u2069`;
+
 /** Money arrives as a string such as "1250.500" and is never turned into a float. */
 export function formatAmount(amount: string): string {
   const [whole = "0", fraction = ""] = amount.split(".");

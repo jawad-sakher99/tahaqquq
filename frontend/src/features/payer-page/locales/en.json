@@ -43,7 +43,7 @@
   "summary": {
     "due": "Amount due",
     "paid": "Received",
-    "code": "Reference code"
+    "code": "Code"
   },
   "steps": {
     "title": "How to pay",
@@ -55,7 +55,7 @@
   "field": {
     "amount": "Exact amount",
     "alias": "CliQ alias",
-    "code": "Reference code"
+    "code": "Code"
   },
   "copy": {
     "action": "Copy",

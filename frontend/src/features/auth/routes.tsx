@@ -1,14 +1,18 @@
 import type { RouteObject } from "react-router";
-import { ForgotPasswordPage } from "./ForgotPasswordPage";
-import { ResetPasswordPage } from "./ResetPasswordPage";
-import { SignInPage } from "./SignInPage";
-import { SignUpPage } from "./SignUpPage";
-import { VerifyEmailPage } from "./VerifyEmailPage";
 
 export const publicRoutes: RouteObject[] = [
-  { path: "sign-in", element: <SignInPage /> },
-  { path: "sign-up", element: <SignUpPage /> },
-  { path: "verify-email", element: <VerifyEmailPage /> },
-  { path: "forgot-password", element: <ForgotPasswordPage /> },
-  { path: "reset-password", element: <ResetPasswordPage /> },
+  { path: "sign-in", lazy: { Component: async () => (await import("./SignInPage")).SignInPage } },
+  { path: "sign-up", lazy: { Component: async () => (await import("./SignUpPage")).SignUpPage } },
+  {
+    path: "verify-email",
+    lazy: { Component: async () => (await import("./VerifyEmailPage")).VerifyEmailPage },
+  },
+  {
+    path: "forgot-password",
+    lazy: { Component: async () => (await import("./ForgotPasswordPage")).ForgotPasswordPage },
+  },
+  {
+    path: "reset-password",
+    lazy: { Component: async () => (await import("./ResetPasswordPage")).ResetPasswordPage },
+  },
 ];

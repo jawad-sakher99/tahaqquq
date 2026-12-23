@@ -20,5 +20,19 @@
     "forbidden": "You do not have permission to do this.",
     "unknown": "The request could not be completed. Try again, and if it keeps failing send us the number {{requestId}}.",
     "demo_disabled": "This is switched off in the public demo."
+  },
+  "close": "Close",
+  "cancel": "Cancel",
+  "more": "Show more",
+  "theme": {
+    "label": "Colours",
+    "system": "Same as device",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "crash": {
+    "title": "This page could not be shown",
+    "body": "A new version may have just been released, or the connection was lost. Reload the page to continue.",
+    "reload": "Reload the page"
   }
 }

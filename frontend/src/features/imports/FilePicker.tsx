@@ -2,13 +2,13 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Notice } from "@/components/Notice";
 import { SampleStatements } from "@/features/demo/SampleStatements";
 import { useDemoMode } from "@/features/demo/config";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
-import { ImportError } from "./ImportError";
 import type { Upload } from "./types";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -59,7 +59,7 @@ export function FilePicker({ onUploaded }: { onUploaded: (upload: Upload) => voi
     return (
       <>
         <SampleStatements busy={upload.isPending} onChoose={(file) => choose([file])} />
-        {upload.isError && <ImportError error={upload.error} />}
+        {upload.isError && <ErrorNotice namespace="imports" error={upload.error} />}
       </>
     );
   }
@@ -107,7 +107,7 @@ export function FilePicker({ onUploaded }: { onUploaded: (upload: Upload) => voi
         <p className="text-ink-soft text-sm">{t("file.privacy")}</p>
       </div>
       {problem && <Notice tone="problem">{t(problem)}</Notice>}
-      {upload.isError && <ImportError error={upload.error} />}
+      {upload.isError && <ErrorNotice namespace="imports" error={upload.error} />}
     </section>
   );
 }

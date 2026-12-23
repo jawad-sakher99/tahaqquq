@@ -1,20 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-
-export type PaymentStatus = "unpaid" | "partial" | "paid" | "overpaid" | "refunded" | "cancelled";
-
-export interface RequestSummary {
-  id: string;
-  reference: string;
-  payer_name: string;
-  collection_id: string;
-  collection_title: string;
-  amount_due: string;
-  paid: string;
-  remaining: string;
-  status: PaymentStatus;
-  claimed_at: string | null;
-}
+import type { RequestSummary } from "@/lib/payments";
 
 export interface Transaction {
   id: string;

@@ -2,14 +2,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { api } from "@/lib/api";
+import { isolate } from "@/lib/format";
 import { MY_ORGANISATIONS_KEY, useOrganisation } from "@/lib/organisation";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { Invitations } from "./Invitations";
 import { Members } from "./Members";
-import { Problem } from "./Problem";
 
 export function SettingsPage() {
   const { t } = useTranslation("organisations");
@@ -17,7 +19,7 @@ export function SettingsPage() {
   return (
     // The key starts the forms again with the other organisation's values after a switch.
     <div key={organisation.id} className="grid gap-8">
-      <h1 className="text-3xl">{t("settings.title")}</h1>
+      <PageTitle>{t("settings.title")}</PageTitle>
       <Section title={t("details.title")}>
         {organisation.can("manage_organisation") ? <DetailsForm /> : <Details />}
       </Section>
@@ -117,7 +119,7 @@ function DetailsForm() {
           {t("details.autoConfirmHint")}
         </p>
       </div>
-      {save.isError && <Problem error={save.error} />}
+      {save.isError && <ErrorNotice error={save.error} namespace="organisations" />}
       {save.isSuccess && <Notice tone="success">{t("details.saved")}</Notice>}
       <Button type="submit" busy={save.isPending} className="justify-self-start">
         {t("details.save")}
@@ -153,7 +155,8 @@ function Leave() {
       </Button>
       {open && (
         <ConfirmDialog
-          title={t("leave.confirm", { name: organisation.name })}
+          namespace="organisations"
+          title={t("leave.confirm", { name: isolate(organisation.name) })}
           action={t("leave.action")}
           busy={leave.isPending}
           error={leave.error}
@@ -192,7 +195,8 @@ function Delete() {
       </Button>
       {open && (
         <ConfirmDialog
-          title={t("delete.confirm", { name: organisation.name })}
+          namespace="organisations"
+          title={t("delete.confirm", { name: isolate(organisation.name) })}
           action={t("delete.action")}
           busy={remove.isPending}
           error={remove.error}

@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { CodeCells } from "@/components/CodeCells";
+import { PageTitle } from "@/components/PageTitle";
 
 export function HomePage() {
   const { t } = useTranslation("home");
   return (
-    <div className="grid items-center gap-10 py-8 md:grid-cols-[1.1fr_1fr] md:py-16">
+    <div className="grid items-center gap-10 py-6 md:grid-cols-[1.1fr_1fr] md:py-16">
       <section className="grid gap-5">
-        <h1 className="text-3xl sm:text-4xl">{t("title")}</h1>
+        <PageTitle className="text-3xl sm:text-4xl">{t("title")}</PageTitle>
         <p className="text-ink-soft max-w-prose text-lg">{t("intro")}</p>
       </section>
       <figure className="border-rule bg-surface grid gap-5 rounded-lg border p-5">

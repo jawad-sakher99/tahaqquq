@@ -5,23 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { PaymentStatus } from "@/components/StatusBadge";
 import { api, ApiError } from "@/lib/api";
 import { useOrganisation } from "@/lib/organisation";
-
-/** A payment request as every list shows it. */
-export interface RequestSummary {
-  id: string;
-  reference: string;
-  payer_name: string;
-  collection_id: string;
-  collection_title: string;
-  amount_due: string;
-  paid: string;
-  remaining: string;
-  status: PaymentStatus;
-  claimed_at: string | null;
-}
+import type { RequestSummary } from "@/lib/payments";
 
 export interface Payer extends RequestSummary {
   /** Masked by the API for members who may not see contact details. */

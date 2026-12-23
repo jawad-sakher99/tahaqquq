@@ -1,12 +1,9 @@
 {
   "title": "Payers",
-  "currency": "JOD",
   "search": "Search by name or code",
   "searchContacts": "Search by name, code, phone or email",
   "filter": "Status",
   "all": "All",
-  "more": "Show more",
-  "close": "Close",
   "closeName": "Close {{name}}",
   "manage": "Manage",
   "manageName": "Manage {{name}}",
@@ -35,7 +32,7 @@
     "email": "Email",
     "price": "Price",
     "amount": "Amount (JOD)",
-    "due": "Amount to pay",
+    "due": "Amount due",
     "code": "Code",
     "optional": "Optional"
   },
@@ -73,9 +70,9 @@
     "submit": "Save changes"
   },
   "cancel": {
-    "open": "Cancel this payment request",
     "note": "The payer is no longer expected to pay. Confirmed money stays recorded, and new transfers with this code go to review. You cannot undo this.",
-    "submit": "Cancel payment request"
+    "submit": "Cancel payment request",
+    "title": "Cancel this payment request?"
   },
   "import": {
     "title": "Import from CSV",

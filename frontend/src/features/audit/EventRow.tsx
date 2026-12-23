@@ -77,9 +77,19 @@ function Changes({ before, after }: Pick<AuditEvent, "before" | "after">) {
     <table className="w-full table-fixed text-start text-sm">
       <thead className="text-ink-soft">
         <tr className="border-rule border-b">
-          <th className="py-2 pe-3 text-start font-normal">{t("details.field")}</th>
-          {before && <th className="py-2 pe-3 text-start font-normal">{t("details.before")}</th>}
-          {after && <th className="py-2 text-start font-normal">{t("details.after")}</th>}
+          <th scope="col" className="py-2 pe-3 text-start font-normal">
+            {t("details.field")}
+          </th>
+          {before && (
+            <th scope="col" className="py-2 pe-3 text-start font-normal">
+              {t("details.before")}
+            </th>
+          )}
+          {after && (
+            <th scope="col" className="py-2 text-start font-normal">
+              {t("details.after")}
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>

@@ -5,7 +5,7 @@ import { Button } from "./Button";
 import { ErrorNotice } from "./ErrorNotice";
 
 export function SignOutButton() {
-  const { t } = useTranslation("organisations");
+  const { t } = useTranslation("auth");
   const signOut = useMutation({
     mutationFn: async () => {
       try {
@@ -26,7 +26,7 @@ export function SignOutButton() {
         busy={signOut.isPending}
         onClick={() => signOut.mutate()}
       >
-        {t("shell.signOut")}
+        {t("signOut")}
       </Button>
       {signOut.isError && <ErrorNotice error={signOut.error} />}
     </div>

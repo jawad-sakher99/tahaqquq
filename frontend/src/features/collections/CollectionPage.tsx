@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
+import { Amount } from "@/components/Amount";
 import { Button, buttonClass } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { PayerList } from "@/features/payers/PayerList";
-import { formatAmount, formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import { useChangeStatus, useCollection, type Collection } from "./api";
 import { PersonalData } from "./PersonalData";
 import { StatusStamp } from "./StatusStamp";
@@ -21,23 +22,22 @@ export function CollectionPage() {
 
   if (collection.isPending) return <Loading />;
   if (!collection.data) {
-    return (
-      <div className="py-6">
-        <ErrorNotice error={collection.error} onRetry={() => void collection.refetch()} />
-      </div>
-    );
+    return <ErrorNotice error={collection.error} onRetry={() => void collection.refetch()} />;
   }
   const data = collection.data;
   const deletedAt = data.personal_data_deleted_at;
 
   return (
-    <div className="grid gap-8 py-6">
+    <div className="grid gap-8">
       <header className="grid gap-4">
-        <Link to={`/app/${id}/collections`} className="text-carbon justify-self-start underline">
+        <Link
+          to={`/app/${id}/collections`}
+          className="text-carbon inline-flex min-h-11 items-center justify-self-start rounded-sm font-medium underline underline-offset-4"
+        >
           {t("backToList")}
         </Link>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="min-w-0 text-3xl break-words">{data.title}</h1>
+          <PageTitle>{data.title}</PageTitle>
           <StatusStamp status={data.status} />
         </div>
         {can("manage_collections") && !deletedAt && (
@@ -57,7 +57,6 @@ export function CollectionPage() {
 
 function Actions({ collection, organisationId }: { collection: Collection; organisationId: string }) {
   const { t } = useTranslation("collections");
-  const message = useErrorMessage("collections");
   const change = useChangeStatus(collection.id);
   const isOpen = collection.status === "open";
   const missing = [
@@ -103,7 +102,7 @@ function Actions({ collection, organisationId }: { collection: Collection; organ
           {t(`statusNote.${collection.status}`)}
         </p>
       )}
-      {change.isError && <Notice tone="problem">{message(change.error)}</Notice>}
+      {change.isError && <ErrorNotice error={change.error} namespace="collections" />}
     </div>
   );
 }
@@ -111,19 +110,16 @@ function Actions({ collection, organisationId }: { collection: Collection; organ
 function Details({ collection }: { collection: Collection }) {
   const { t, i18n } = useTranslation("collections");
   const { totals, price_options: prices, opens_at: opensAt, closes_at: closesAt } = collection;
-  const money = (amount: string) => (
-    <>
-      <bdi dir="ltr">{formatAmount(amount)}</bdi> {t("currency")}
-    </>
-  );
   return (
     <div className="border-rule bg-surface grid rounded-md border md:grid-cols-2">
       <dl className="grid content-start gap-4 p-5">
         <Row label={t("collected")}>
-          <span className="text-2xl font-semibold tabular-nums">{money(totals.collected)}</span>
+          <span className="text-2xl font-semibold">
+            <Amount value={totals.collected} currency />
+          </span>
         </Row>
         <Row label={t("expected")}>
-          <span className="tabular-nums">{money(totals.expected)}</span>
+          <Amount value={totals.expected} currency />
         </Row>
         <Row label={t("payersLabel")}>{t("payers", { count: totals.payers })}</Row>
       </dl>
@@ -142,8 +138,8 @@ function Details({ collection }: { collection: Collection }) {
             ? t("notSet")
             : prices.map((price) => (
                 <span key={price.id} className="flex justify-between gap-4">
-                  <span className="min-w-0 break-words">{price.label}</span>
-                  <span className="shrink-0 tabular-nums">{money(price.amount)}</span>
+                  <bdi className="min-w-0 break-words">{price.label}</bdi>
+                  <Amount value={price.amount} currency />
                 </span>
               ))}
         </Row>

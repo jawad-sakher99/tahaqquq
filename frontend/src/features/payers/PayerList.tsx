@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field, INPUT_CLASS } from "@/components/Field";
 import { Loading } from "@/components/Loading";
+import { MoreButton } from "@/components/MoreButton";
 import { useOrganisation } from "@/lib/organisation";
 import { AddPayer } from "./AddPayer";
 import { STATUS_FILTERS, useCollectionInfo, usePayers, type StatusFilter } from "./api";
@@ -17,6 +19,7 @@ export function PayerList({ collectionId }: { collectionId: string }) {
   const [status, setStatus] = useState<StatusFilter | "">("");
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
   const collection = useCollectionInfo(collectionId);
   const payers = usePayers(collectionId, status, search);
 
@@ -24,6 +27,11 @@ export function PayerList({ collectionId }: { collectionId: string }) {
     const timer = setTimeout(() => setSearch(typed.trim()), 300);
     return () => clearTimeout(timer);
   }, [typed]);
+
+  const closePanel = () => {
+    setPanel(null);
+    heading.current?.focus(); // The button that had the focus is gone.
+  };
 
   const canManage = can("manage_collections") && collection.data?.personal_data_deleted_at === null;
   const canAdd = canManage && collection.data?.status !== "closed";
@@ -33,7 +41,7 @@ export function PayerList({ collectionId }: { collectionId: string }) {
   return (
     <section aria-labelledby="payers-title" className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="payers-title" className="text-xl">
+        <h2 id="payers-title" ref={heading} tabIndex={-1} className="text-xl outline-none">
           {t("title")}
         </h2>
         {canAdd && panel === null && (
@@ -57,10 +65,10 @@ export function PayerList({ collectionId }: { collectionId: string }) {
             <AddPayer
               collectionId={collectionId}
               prices={collection.data.price_options}
-              onClose={() => setPanel(null)}
+              onClose={closePanel}
             />
           ) : (
-            <ImportPayers collectionId={collectionId} onClose={() => setPanel(null)} />
+            <ImportPayers collectionId={collectionId} onClose={closePanel} />
           )}
         </div>
       )}
@@ -97,10 +105,10 @@ export function PayerList({ collectionId }: { collectionId: string }) {
       {payers.isPending && <Loading />}
       {payers.isError && <ErrorNotice error={payers.error} onRetry={() => void payers.refetch()} />}
       {payers.isSuccess && rows.length === 0 && (
-        <div role="status" className="grid gap-1 py-4">
-          <p className="font-medium">{t(filtered ? "empty.filteredTitle" : "empty.title")}</p>
-          <p className="text-ink-soft max-w-prose">{t(filtered ? "empty.filteredBody" : "empty.body")}</p>
-        </div>
+        <EmptyState
+          title={t(filtered ? "empty.filteredTitle" : "empty.title")}
+          body={t(filtered ? "empty.filteredBody" : "empty.body")}
+        />
       )}
       {rows.length > 0 && (
         <ul
@@ -112,16 +120,7 @@ export function PayerList({ collectionId }: { collectionId: string }) {
           ))}
         </ul>
       )}
-      {payers.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="justify-self-center"
-          busy={payers.isFetchingNextPage}
-          onClick={() => void payers.fetchNextPage()}
-        >
-          {t("more")}
-        </Button>
-      )}
+      <MoreButton list={payers} />
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
 import { INPUT_CLASS } from "@/components/Field";
+import { copyText } from "@/lib/clipboard";
 
 /** Copies the message. If the browser refuses, the message appears so the person can copy it. */
 export function ReminderButton({ name, message }: { name: string; message: string }) {
@@ -12,13 +13,7 @@ export function ReminderButton({ name, message }: { name: string; message: strin
   const current = result?.message === message ? result : null;
 
   async function copy() {
-    const copied = await Promise.resolve()
-      .then(() => navigator.clipboard.writeText(message))
-      .then(
-        () => true,
-        () => false,
-      );
-    setResult({ message, copied });
+    setResult({ message, copied: await copyText(message) });
   }
 
   return (

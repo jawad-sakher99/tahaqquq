@@ -1,15 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Amount } from "@/components/Amount";
 import { Button } from "@/components/Button";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
 import { api } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
 import { spellDate } from "./dates";
-import { ImportError } from "./ImportError";
 import { StepHeading } from "./StepHeading";
 import type { Mapping, Preview, StatementImport, Upload } from "./types";
 
@@ -61,7 +61,9 @@ export function PreviewStep({ upload, mapping, onChangeColumns, onStarted, cance
       </div>
 
       {preview.isPending && <Loading />}
-      {preview.isError && <ImportError error={preview.error} onRetry={() => void preview.refetch()} />}
+      {preview.isError && (
+        <ErrorNotice namespace="imports" error={preview.error} onRetry={() => void preview.refetch()} />
+      )}
       {data && (
         <>
           <dl className="border-rule divide-rule max-w-md divide-y border-y">
@@ -156,7 +158,7 @@ export function PreviewStep({ upload, mapping, onChangeColumns, onStarted, cance
                         </td>
                         <td className="whitespace-nowrap">{t(`directions.${row.direction}`)}</td>
                         <td className="whitespace-nowrap tabular-nums">
-                          <bdi dir="ltr">{formatAmount(row.amount)}</bdi> {t("currency")}
+                          <Amount value={row.amount} currency />
                         </td>
                         <td dir="auto" className="min-w-32">
                           {row.sender_name}
@@ -195,7 +197,7 @@ export function PreviewStep({ upload, mapping, onChangeColumns, onStarted, cance
             />
           </div>
         )}
-        {start.isError && <ImportError error={start.error} />}
+        {start.isError && <ErrorNotice namespace="imports" error={start.error} />}
         <div className="flex flex-wrap gap-3">
           {canStart && (
             <Button type="submit" busy={start.isPending}>

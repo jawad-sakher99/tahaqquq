@@ -6,18 +6,15 @@
   "collected": "{{collected}} JOD collected of {{expected}} JOD expected",
   "asOf": "Based on the statement imported on {{date}}.",
   "empty": {
-    "title": "Start with a collection",
-    "body": "Create a collection, add the people who should pay, and this page shows who has not paid yet.",
-    "viewer": "When your team adds a collection and its payers, this page shows who has not paid yet.",
-    "action": "Go to collections"
+    "title": "Find out who has paid",
+    "body": "This page will show who has not paid yet. It needs a collection, its payers and a bank statement.",
+    "viewer": "When your team adds a collection and its payers, this page shows who has not paid yet."
   },
   "needs": {
     "title": "Needs you now",
     "nothing": "Nothing is waiting for you.",
     "importFailed": "The last statement import failed, so its transfers are missing here.",
     "openImports": "Open imports",
-    "noImport": "No bank statement has been imported, so no payment can be confirmed yet.",
-    "import": "Import a statement",
     "suggested_one": "1 transfer has a suggested payer",
     "suggested_other": "{{count}} transfers have suggested payers",
     "review": "Review",
@@ -39,5 +36,36 @@
   },
   "collections": {
     "title": "By collection"
+  },
+  "start": {
+    "title": "Get started",
+    "done": "(done)",
+    "collection": {
+      "title": "Create a collection",
+      "body": "A collection is one thing people pay you for, such as a workshop or a trip.",
+      "action": "New collection"
+    },
+    "payers": {
+      "title": "Add the payers",
+      "body": "Open the collection, then send each payer their private link. It shows the code to write in the transfer note.",
+      "action": "Go to the collection"
+    },
+    "statement": {
+      "title": "Import a bank statement",
+      "body": "Download it from your bank after people start paying. Only money in the statement counts as paid.",
+      "action": "Import a statement"
+    },
+    "review": {
+      "title": "Review what is not certain",
+      "body": "Transfers without a clear match wait there for your decision.",
+      "action": "Go to review"
+    }
+  },
+  "sample": {
+    "body": "Only looking around? Fill this organisation with invented payers and an invented statement. This works only while it is empty.",
+    "action": "Fill with sample data"
+  },
+  "errors": {
+    "organisation_not_empty": "This organisation already has collections or transfers, so sample data was not added."
   }
 }

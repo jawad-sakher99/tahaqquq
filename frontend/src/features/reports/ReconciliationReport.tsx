@@ -1,20 +1,20 @@
 import type { ReactNode, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
+import { Amount } from "@/components/Amount";
 import { Button, buttonClass } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
 import { cx } from "@/lib/cx";
 import { useOrganisation } from "@/lib/organisation";
-import { useErrorMessage } from "@/lib/useErrorMessage";
-import { Amount } from "./Amount";
 import { isPositive, useReconciliation, type Part, type Reconciliation } from "./api";
 import { DownloadButton } from "./DownloadButton";
 
 export function ReconciliationReport() {
   const { t } = useTranslation("reports");
-  const message = useErrorMessage("reports");
   const [params, setParams] = useSearchParams();
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
@@ -60,12 +60,7 @@ export function ReconciliationReport() {
       </form>
       {report.isPending && <Loading />}
       {report.isError && (
-        <Notice tone="problem">
-          <p>{message(report.error)}</p>
-          <Button variant="danger" className="mt-3" onClick={() => void report.refetch()}>
-            {t("retry")}
-          </Button>
-        </Notice>
+        <ErrorNotice error={report.error} namespace="reports" onRetry={() => void report.refetch()} />
       )}
       {report.isSuccess &&
         (report.data.incoming.count + report.data.outgoing.count === 0 ? (
@@ -84,9 +79,10 @@ function NoTransfers({ filtered }: { filtered: boolean }) {
   const { t } = useTranslation("reports");
   const { id, can } = useOrganisation();
   return (
-    <section className="grid max-w-prose justify-items-start gap-4">
-      <h2 className="text-xl">{t(filtered ? "noTransfers.filteredTitle" : "noTransfers.title")}</h2>
-      <p className="text-ink-soft">{t(filtered ? "noTransfers.filteredBody" : "noTransfers.body")}</p>
+    <EmptyState
+      title={t(filtered ? "noTransfers.filteredTitle" : "noTransfers.title")}
+      body={t(filtered ? "noTransfers.filteredBody" : "noTransfers.body")}
+    >
       {filtered ? (
         <Link to="?view=statement" className={buttonClass("secondary")}>
           {t("noTransfers.showAll")}
@@ -98,7 +94,7 @@ function NoTransfers({ filtered }: { filtered: boolean }) {
           </Link>
         )
       )}
-    </section>
+    </EmptyState>
   );
 }
 

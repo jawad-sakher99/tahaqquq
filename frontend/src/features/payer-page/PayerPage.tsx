@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { Button } from "@/components/Button";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useErrorMessage } from "@/lib/useErrorMessage";
@@ -28,8 +29,8 @@ function PageContent({ token }: { token: string }) {
 
   if (isInvalidLink(error)) {
     return (
-      <section className="grid gap-3 py-8">
-        <h1 className="text-2xl">{t("invalid.title")}</h1>
+      <section className="grid gap-3 py-6">
+        <PageTitle className="text-2xl">{t("invalid.title")}</PageTitle>
         <p className="text-ink-soft">{t("invalid.body")}</p>
       </section>
     );

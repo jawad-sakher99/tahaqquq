@@ -11,7 +11,7 @@
   --ink: #16213a;
   --ink-soft: #52607a;
   --rule: #c9d3e2;
-  --field: #7f8da6;
+  --field: #78869f;
   --carbon: #1d3fa6;
   --carbon-strong: #15307f;
   --carbon-wash: #e2e9fa;
@@ -81,8 +81,11 @@
     @apply cursor-pointer;
   }
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::before,
+    ::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }

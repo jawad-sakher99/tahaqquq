@@ -67,14 +67,3 @@ export function useSignIn() {
     },
   });
 }
-
-export function useSignOut() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      // Another tab may have signed out already.
-      if (mayHaveSession()) await api<undefined>("/auth/sign-out", { method: "POST" });
-    },
-    onSuccess: () => clearSession(client),
-  });
-}

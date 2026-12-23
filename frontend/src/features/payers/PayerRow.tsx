@@ -1,13 +1,14 @@
 import { useId, useRef, useState, type SyntheticEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Amount } from "@/components/Amount";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
-import { Notice } from "@/components/Notice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PaymentHistory } from "@/features/review/PaymentHistory";
-import { formatAmount } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
-import { useErrorMessage } from "@/lib/useErrorMessage";
 import {
   refusedFields,
   useCancelPayer,
@@ -24,6 +25,11 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    // The panel is gone before the focus moves, because a dialog inside it would not let the focus out.
+    flushSync(() => setOpen(false));
+    toggle.current?.focus();
+  };
   const manageable = canManage && payer.status !== "cancelled";
 
   return (
@@ -48,14 +54,14 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
             {payer.reference}
           </bdi>
         </p>
-        <div className="text-end tabular-nums">
+        <div className="text-end">
           <p>
             <span className="sr-only">{t("fields.due")}: </span>
-            <bdi dir="ltr">{formatAmount(payer.amount_due)}</bdi> {t("currency")}
+            <Amount value={payer.amount_due} currency />
           </p>
           {payer.status !== "paid" && payer.paid !== "0.000" && (
             <p className="text-ink-soft text-sm">
-              {t("paid")} <bdi dir="ltr">{formatAmount(payer.paid)}</bdi>
+              {t("paid")} <Amount value={payer.paid} />
             </p>
           )}
         </div>
@@ -81,15 +87,9 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
           <PaymentHistory requestId={payer.id} />
           {manageable && (
             <>
-              <EditForm
-                payer={payer}
-                onSaved={() => {
-                  setOpen(false);
-                  toggle.current?.focus(); // The form that had the focus is gone.
-                }}
-              />
+              <EditForm payer={payer} onSaved={close} />
               <ReplaceLink payer={payer} />
-              <CancelRequest payer={payer} />
+              <CancelRequest payer={payer} onCancelled={close} />
             </>
           )}
         </div>
@@ -101,7 +101,6 @@ export function PayerRow({ payer, canManage }: { payer: Payer; canManage: boolea
 function EditForm({ payer, onSaved }: { payer: Payer; onSaved: () => void }) {
   const { t } = useTranslation("payers");
   const { can } = useOrganisation();
-  const message = useErrorMessage("payers");
   const edit = useEditPayer(payer.id);
   const refused = refusedFields(edit.error);
   const errorOf = (field: string) => (refused.includes(field) ? t(`invalid.${field}`) : undefined);
@@ -171,7 +170,7 @@ function EditForm({ payer, onSaved }: { payer: Payer; onSaved: () => void }) {
           </>
         )}
       </div>
-      {edit.isError && <Notice tone="problem">{message(edit.error)}</Notice>}
+      {edit.isError && <ErrorNotice error={edit.error} namespace="payers" />}
       <Button type="submit" className="justify-self-start" busy={edit.isPending}>
         {t("edit.submit")}
       </Button>
@@ -181,13 +180,12 @@ function EditForm({ payer, onSaved }: { payer: Payer; onSaved: () => void }) {
 
 function ReplaceLink({ payer }: { payer: Payer }) {
   const { t } = useTranslation("payers");
-  const message = useErrorMessage("payers");
   const replace = useReplaceLink(payer.id);
   if (replace.data) return <CopyLink url={replace.data.page_url} />;
   return (
     <div className="grid justify-items-start gap-2">
       <p className="max-w-prose">{t("newLink.note")}</p>
-      {replace.isError && <Notice tone="problem">{message(replace.error)}</Notice>}
+      {replace.isError && <ErrorNotice error={replace.error} namespace="payers" />}
       <Button variant="secondary" busy={replace.isPending} onClick={() => replace.mutate(undefined)}>
         {t("newLink.submit")}
       </Button>
@@ -195,22 +193,38 @@ function ReplaceLink({ payer }: { payer: Payer }) {
   );
 }
 
-function CancelRequest({ payer }: { payer: Payer }) {
+function CancelRequest({ payer, onCancelled }: { payer: Payer; onCancelled: () => void }) {
   const { t } = useTranslation("payers");
-  const message = useErrorMessage("payers");
   const cancel = useCancelPayer(payer.id);
+  const [asking, setAsking] = useState(false);
   return (
-    <details>
-      <summary className="text-problem flex min-h-11 w-fit cursor-pointer items-center font-medium underline">
-        {t("cancel.open")}
-      </summary>
-      <div className="grid justify-items-start gap-3 pt-2">
-        <p className="max-w-prose">{t("cancel.note")}</p>
-        {cancel.isError && <Notice tone="problem">{message(cancel.error)}</Notice>}
-        <Button variant="danger" busy={cancel.isPending} onClick={() => cancel.mutate(undefined)}>
-          {t("cancel.submit")}
-        </Button>
-      </div>
-    </details>
+    <>
+      <Button
+        variant="danger"
+        className="justify-self-start"
+        onClick={() => {
+          cancel.reset();
+          setAsking(true);
+        }}
+      >
+        {t("cancel.submit")}
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          namespace="payers"
+          title={t("cancel.title")}
+          action={t("cancel.submit")}
+          busy={cancel.isPending}
+          error={cancel.error}
+          onConfirm={() => cancel.mutate(undefined, { onSuccess: onCancelled })}
+          onClose={() => setAsking(false)}
+        >
+          <p className="font-medium wrap-anywhere">
+            <bdi>{payer.payer_name}</bdi>
+          </p>
+          <p>{t("cancel.note")}</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

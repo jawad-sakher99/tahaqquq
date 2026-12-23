@@ -62,15 +62,15 @@
     },
     "invitation": {
       "created": "أُرسلت دعوة إلى شخص",
-      "revoked": "سُحبت دعوة"
+      "revoked": "أُلغيت دعوة"
     },
     "collection": {
-      "created": "أُنشئت حملة تحصيل",
-      "updated": "عُدّلت حملة تحصيل",
-      "opened": "فُتحت حملة تحصيل",
-      "closed": "أُغلقت حملة تحصيل",
-      "personal_data_deleted": "حُذفت البيانات الشخصية لحملة تحصيل",
-      "personal_data_exported": "صُدّرت البيانات الشخصية لإحدى الحملات"
+      "created": "أُنشئ تحصيل",
+      "updated": "عُدّل تحصيل",
+      "opened": "فُتح تحصيل",
+      "closed": "أُغلق تحصيل",
+      "personal_data_deleted": "حُذفت البيانات الشخصية لأحد التحصيلات",
+      "personal_data_exported": "نُزّلت البيانات الشخصية لأحد التحصيلات"
     },
     "payment_request": {
       "created": "أُضيف دافع",
@@ -87,7 +87,7 @@
     },
     "allocation": {
       "created": "أُكّدت حوالة لأحد الدافعين",
-      "reversed": "أُلغي تأكيد حوالة"
+      "reversed": "تم التراجع عن تأكيد حوالة"
     },
     "suggestion": {
       "rejected": "رُفضت مطابقة مقترحة"
@@ -101,7 +101,7 @@
     },
     "api_key": {
       "created": "أُنشئ مفتاح API",
-      "revoked": "أُبطل مفتاح API"
+      "revoked": "أُلغي مفتاح API"
     },
     "webhook": {
       "created": "أُضيف Webhook",
@@ -119,9 +119,9 @@
     "claimed_at": "وقت قول الدافع إنه دفع",
     "cliq_alias": "اسم كليك المستعار",
     "closes_at": "تاريخ الإغلاق",
-    "collection_id": "معرّف حملة التحصيل",
+    "collection_id": "معرّف التحصيل",
     "count": "العدد",
-    "dismissed": "مستبعَدة",
+    "dismissed": "مستبعدة",
     "duplicate_rows": "صفوف مستوردة سابقًا",
     "events": "الأحداث",
     "expires_at": "تاريخ الانتهاء",
@@ -132,9 +132,9 @@
     "payers": "الدافعون",
     "price_option_id": "معرّف خيار السعر",
     "price_options": "الأسعار",
-    "reference": "رمز الدفع",
+    "reference": "الرمز",
     "request_id": "معرّف طلب الدفع",
-    "reversed": "أُلغي التأكيد",
+    "reversed": "تم التراجع",
     "role": "الدور",
     "rule": "قاعدة المطابقة",
     "scopes": "الصلاحيات",
@@ -153,10 +153,10 @@
     "false": "لا",
     "owner": "مالك",
     "treasurer": "أمين صندوق",
-    "viewer": "مُطّلع",
+    "viewer": "مشاهد",
     "draft": "مسودة",
-    "open": "مفتوحة",
-    "closed": "مغلقة",
+    "open": "مفتوح",
+    "closed": "مغلق",
     "cancelled": "ملغى",
     "auto": "تحقّق",
     "manual": "شخص"

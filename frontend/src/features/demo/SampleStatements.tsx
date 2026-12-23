@@ -36,7 +36,7 @@ export function SampleStatements({ busy, onChoose }: SampleStatementsProps) {
       {samples.isPending ? (
         <Loading />
       ) : samples.isError ? (
-        <ErrorNotice error={samples.error} onRetry={() => void samples.refetch()} />
+        <ErrorNotice error={samples.error} namespace="demo" onRetry={() => void samples.refetch()} />
       ) : samples.data.items.length === 0 ? (
         <p>{t("statements.empty")}</p>
       ) : (

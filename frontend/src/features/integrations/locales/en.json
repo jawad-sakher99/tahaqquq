@@ -2,7 +2,6 @@
   "nav": "Integrations",
   "title": "Integrations",
   "intro": "Connect Tahaqquq to your own website or system. You need a developer for this, and you can use Tahaqquq without it.",
-  "cancel": "Cancel",
   "listSeparator": ", ",
   "scopes": {
     "write": "Add payers to a collection",
@@ -29,7 +28,8 @@
     "neverUsed": "Never used.",
     "revoke": "Revoke",
     "revokeQuestion": "Systems that use this key stop working at once. This cannot be undone.",
-    "revoked": "Revoked on {{date}}"
+    "revoked": "Revoked on {{date}}",
+    "revokeTitle": "Revoke this key?"
   },
   "webhooks": {
     "title": "Payment updates (webhooks)",
@@ -48,13 +48,13 @@
     "edit": "Change address",
     "save": "Save address",
     "delete": "Delete",
-    "deleteQuestion": "The address gets no more updates, and its sent updates disappear from the list below."
+    "deleteQuestion": "The address gets no more updates, and its sent updates disappear from the list below.",
+    "deleteTitle": "Delete this address?"
   },
   "deliveries": {
     "title": "Sent updates",
     "intro": "If an update does not arrive, Tahaqquq tries again for about a day. After you fix the problem you can send it again yourself.",
     "empty": "Nothing has been sent yet. Add an address and send a test.",
-    "more": "Show more",
     "paymentChanged": "Payment changed",
     "test": "Test",
     "status": {

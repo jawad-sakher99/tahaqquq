@@ -1,14 +1,14 @@
 {
   "nav": "Settings",
-  "cancel": "Close",
   "shell": {
     "menu": "Menu",
     "navigation": "Main",
     "organisation": "Organisation:",
-    "signOut": "Sign out",
     "signedInAs": "Signed in as"
   },
-  "choose": { "title": "Choose an organisation" },
+  "choose": {
+    "title": "Choose an organisation"
+  },
   "new": {
     "link": "New organisation",
     "title": "Create an organisation",
@@ -16,7 +16,11 @@
     "submit": "Create organisation",
     "invited": "Were you invited to one? Open the link in the invitation email instead."
   },
-  "roles": { "owner": "Owner", "treasurer": "Treasurer", "viewer": "Viewer" },
+  "roles": {
+    "owner": "Owner",
+    "treasurer": "Treasurer",
+    "viewer": "Viewer"
+  },
   "roleHints": {
     "owner": "Can do everything, including managing members and deleting the organisation.",
     "treasurer": "Manages collections and payers, imports statements, reviews matches and sees reports.",
@@ -29,7 +33,9 @@
     "emailHint": "They must sign in with this address to accept.",
     "role": "Role"
   },
-  "settings": { "title": "Settings" },
+  "settings": {
+    "title": "Settings"
+  },
   "details": {
     "title": "Organisation",
     "autoConfirm": "Confirm certain matches automatically",
