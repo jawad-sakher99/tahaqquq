@@ -9,9 +9,11 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
+from app.core.permissions import Permission
 from app.core.security import hash_token, new_token
 from app.models import ApiKey
 from app.services import audit, rate_limit
+from app.services.organisations import lock_for
 
 Scope = Literal["payment_requests:write", "payment_requests:read"]
 
@@ -27,6 +29,7 @@ def create(
     session: Session, *, organisation_id: uuid.UUID, actor_id: uuid.UUID, name: str, scopes: list[Scope]
 ) -> tuple[ApiKey, str]:
     """The string is the whole key. It cannot be read again."""
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     active = select(ApiKey.id).where(ApiKey.organisation_id == organisation_id, ApiKey.revoked_at.is_(None))
     if len(session.scalars(active).all()) >= MAX_ACTIVE_KEYS:
         raise AppError(409, "api_key_limit", "Revoke a key you no longer use first.")
@@ -66,6 +69,7 @@ def list_keys(session: Session, organisation_id: uuid.UUID) -> list[ApiKey]:
 
 
 def revoke(session: Session, *, organisation_id: uuid.UUID, actor_id: uuid.UUID, key_id: uuid.UUID) -> None:
+    lock_for(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     key = session.scalar(
         select(ApiKey).where(ApiKey.id == key_id, ApiKey.organisation_id == organisation_id).with_for_update()
     )

@@ -14,11 +14,13 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.money import format_money
+from app.core.permissions import Permission
 from app.core.security import hash_token, new_token
 from app.matching.reference import find_codes, new_code
 from app.models import Collection, PaymentRequest, PriceOption
 from app.services import audit
 from app.services.allocations import request_matching
+from app.services.organisations import hold_permission
 from app.services.payer_csv import normalise_phone, parse_payers, western_digits
 from app.services.request_summary import RequestSummary, StatusFilter, has_status, summarise, summary_query
 from app.services.status import ZERO, balances
@@ -113,6 +115,8 @@ def create_request(
 
     Without an amount the price option gives it. With both, the amount wins, for a discount.
     """
+    if actor_id:  # an API key has no role
+        hold_permission(session, collection.organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     _lock_for_new_payers(session, collection)
     if price_option_id:
         option = session.scalar(
@@ -157,6 +161,7 @@ def import_requests(
     session: Session, *, collection: Collection, content: bytes, actor_id: uuid.UUID
 ) -> tuple[list[tuple[dict[str, Any], str]], list[str]]:
     """Adds every payer of a CSV file or none. Returns (row, page token) pairs and the columns it did not use."""
+    hold_permission(session, collection.organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     _lock_for_new_payers(session, collection)
     options = session.scalars(
         select(PriceOption).where(
@@ -190,6 +195,7 @@ def update_request(
     actor_id: uuid.UUID,
 ) -> PaymentRequest:
     """The amount may change even after money was allocated: the status follows it and the audit log keeps both."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     request = _lock_active(session, organisation_id, request_id)
     old_amount = request.amount_due
     changed = sorted(field for field, value in changes.items() if getattr(request, field) != value)
@@ -220,6 +226,7 @@ def cancel_request(
     session: Session, *, organisation_id: uuid.UUID, request_id: uuid.UUID, actor_id: uuid.UUID
 ) -> PaymentRequest:
     """Allocations stay: the money did arrive. New money for this code goes to review."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     request = _lock_active(session, organisation_id, request_id)
     request.cancelled_at = datetime.now(UTC)
     request_matching(session, organisation_id)
@@ -242,6 +249,7 @@ def replace_link(
     session: Session, *, organisation_id: uuid.UUID, request_id: uuid.UUID, actor_id: uuid.UUID
 ) -> str:
     """The new page token. The old link stops working at once."""
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_COLLECTIONS)
     request = _lock_active(session, organisation_id, request_id)
     token = new_token()
     request.page_token_hash = hash_token(token)
