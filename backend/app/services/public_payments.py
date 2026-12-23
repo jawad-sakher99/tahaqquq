@@ -56,13 +56,13 @@ def is_open(collection: Collection, now: datetime) -> bool:
 
 
 def view_payment(session: Session, token: str, ip: str) -> PublicPayment:
-    _limit(session, f"public-view:{ip}", _VIEWS_PER_WINDOW)
+    rate_limit.hit(session, f"public-view:{ip}", _VIEWS_PER_WINDOW, _WINDOW)
     return _read(session, token)
 
 
 def claim_payment(session: Session, token: str, ip: str) -> PublicPayment:
     """Records that the payer says they paid. The status does not change: only the bank statement does that."""
-    _limit(session, f"public-claim:{ip}", _CLAIMS_PER_WINDOW)
+    rate_limit.hit(session, f"public-claim:{ip}", _CLAIMS_PER_WINDOW, _WINDOW)
     now = datetime.now(UTC)
     # One conditional UPDATE, so pressing twice, even at the same moment, keeps the first time and one audit event.
     claimed = session.execute(
@@ -89,12 +89,6 @@ def claim_payment(session: Session, token: str, ip: str) -> PublicPayment:
         )
         session.commit()
     return _read(session, token)
-
-
-def _limit(session: Session, key: str, limit: int) -> None:
-    rate_limit.hit(session, key, limit, _WINDOW)
-    # Kept even when the link turns out to be wrong, otherwise the 404 would roll the count back.
-    session.commit()
 
 
 def _live_request_ids(token: str) -> Select[uuid.UUID]:
