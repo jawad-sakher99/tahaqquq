@@ -30,3 +30,4 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | The demo imports only its own sample statements, compared byte for byte | A visitor could otherwise upload a real bank statement | Accepting any file |
 | 2026-12-24 | A repeated amount, or a code that also appears on money going out, goes to a person | One bank row imported with other columns could confirm a second instalment. The cost is one click for the second of two equal instalments | Relying on the preview warning |
 | 2026-12-24 | Error logs hold the type and the place of an error, never its message | A PostgreSQL message quotes the values, which can be names and phones | Hiding only the SQL parameters |
+| 2026-12-24 | Amounts in requests are strings only. Whole JSON numbers are refused too | One rule for callers: 15 would work and 15.5 would not | Accepting whole numbers |
