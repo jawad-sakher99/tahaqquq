@@ -11,12 +11,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.db import get_sessionmaker
 from app.models import ApiKey, Base, Collection, PaymentRequest, Transaction, WebhookEndpoint
-from app.services import collections, imports, integration, payment_requests, retention
+from app.services import allocations, collections, imports, integration, payment_requests, retention
 from app.services.audit import verify_chain
 from tests.factories import Factory
 from tests.integration.money_checks import Action, World, assert_money_is_sound, overlap
-from tests.integration.test_money_allocations import confirm, paid, refund, run, summary, undo
+from tests.integration.test_money_allocations import code_of, confirm, paid, refund, run, summary, undo
 
 D = Decimal
 
@@ -195,6 +196,57 @@ def test_a_confirmation_for_another_collection_at_the_same_moment_keeps_the_text
         assert tables_with(db, "othermark") == {"transactions"}
     assert len(world.active()) == 2
     assert_money_is_sound(world.id)
+
+
+def test_a_collection_with_deleted_data_takes_no_new_transfer(make: Factory, db: Session) -> None:
+    world = World(make)
+    request, other = world.request(), world.request(collection=make.collection(world.organisation))
+    transfer = world.transfer("30.000", sender_name="ZAINA LATEMARK")
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert (
+        code_of(confirm(world, transfer, (other, "15.000"), (request, "15.000"))) == "personal_data_deleted"
+    )
+    run(confirm(world, transfer, (other, "15.000")))
+    assert_money_is_sound(world.id)
+
+
+def test_a_transfer_suggested_for_another_collection_keeps_its_texts(make: Factory, db: Session) -> None:
+    world = World(make)
+    other = world.request(collection=make.collection(world.organisation, title="Trip"))
+    request = world.request()
+    transfer = world.transfer(
+        "30.000", f"{request.reference} {other.reference}", sender_name="ZAINA BOTHMARK"
+    )
+    world.match()
+    assert set(world.suggested(transfer)) == {request.id, other.id}
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert tables_with(db, "bothmark") == {"transactions"}
+
+
+def test_a_rejected_transfer_belongs_to_someone_else_and_keeps_its_texts(make: Factory, db: Session) -> None:
+    world = World(make)
+    request = world.request()
+    transfer = world.paying(request, "14.000", sender_name="ZAINA ELSEMARK")
+    world.match()
+    run(lambda s: allocations.reject(s, world.id, world.owner, transfer.id, {request.id}))
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert tables_with(db, "elsemark") == {"transactions"}
+
+
+def test_the_export_holds_every_text_that_the_deletion_removes(make: Factory, db: Session) -> None:
+    world = World(make)
+    undone, waiting = world.request(), world.request()
+    first = world.paying(undone, "14.000", sender_name="ZAINA UNDONEMARK")
+    world.paying(waiting, "13.000", sender_name="OMAR WAITINGMARK")
+    run(undo(world, paid(world, first, undone, "14.000")))
+    world.match()
+    with get_sessionmaker()() as session:
+        content = retention.export_personal_data(session, world.id, world.owner, world.collection.id)
+    text = content.decode("utf-8-sig")
+    assert text.count("ZAINA UNDONEMARK") == text.count("OMAR WAITINGMARK") == 1
 
 
 def test_reports_and_undo_still_work_after_the_deletion(make: Factory, db: Session) -> None:

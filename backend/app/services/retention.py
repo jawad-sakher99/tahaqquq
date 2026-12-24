@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import Select, Subquery, exists, func, or_, select, union, update
 from sqlalchemy.orm import Session
 
 from app.core.csv_export import write_csv
@@ -13,6 +13,7 @@ from app.core.money import format_money
 from app.core.permissions import Permission
 from app.models import Allocation, Collection, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
+from app.services.allocations import request_matching
 from app.services.collections import find_collection
 from app.services.organisations import hold_permission
 from app.services.status import balances, payment_status
@@ -34,6 +35,21 @@ _HEADERS = (
 )
 
 
+def _linked_transfers(request_ids: Select[uuid.UUID]) -> Subquery:
+    """(transaction_id, request_id): transfers that are or were confirmed for these requests, or suggested for them.
+
+    Not the rejected ones: a person said that those belong to someone else.
+    """
+    return union(
+        select(Allocation.transaction_id, Allocation.request_id).where(
+            Allocation.request_id.in_(request_ids)
+        ),
+        select(MatchSuggestion.transaction_id, MatchSuggestion.request_id).where(
+            MatchSuggestion.request_id.in_(request_ids), MatchSuggestion.status != "rejected"
+        ),
+    ).subquery("linked")
+
+
 def export_personal_data(
     session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, collection_id: uuid.UUID
 ) -> bytes:
@@ -47,11 +63,11 @@ def export_personal_data(
     senders: dict[uuid.UUID, list[str]] = defaultdict(list)
     notes: dict[uuid.UUID, list[str]] = defaultdict(list)
     refund_notes: dict[uuid.UUID, list[str]] = defaultdict(list)
+    linked = _linked_transfers(select(PaymentRequest.id).where(*in_collection))
     transfers = session.execute(
-        select(Allocation.request_id, Transaction.sender_name, Transaction.note)
-        .join(Transaction, Transaction.id == Allocation.transaction_id)
-        .join(PaymentRequest, PaymentRequest.id == Allocation.request_id)
-        .where(*in_collection, Allocation.reversed_at.is_(None))
+        select(linked.c.request_id, Transaction.sender_name, Transaction.note)
+        .join(Transaction, Transaction.id == linked.c.transaction_id)
+        .where(Transaction.organisation_id == organisation_id)
         .order_by(Transaction.booked_at, Transaction.id)
     )
     for request_id, sender, note in transfers:
@@ -131,32 +147,38 @@ def delete_personal_data(
     request_ids = select(PaymentRequest.id).where(
         PaymentRequest.organisation_id == organisation_id, PaymentRequest.collection_id == collection.id
     )
-    # Allocating locks the transaction row too. Locking first and updating in a second statement means the
-    # update sees an allocation to another collection that was being saved at the same moment.
+    # Confirming locks the collection, so every confirmation for it is visible here and no new one can start.
+    # It locks the transaction row too. Locking first and updating in a second statement means the update sees an
+    # allocation to another collection that was being saved at the same moment.
     transaction_ids = session.scalars(
         select(Transaction.id)
         .where(
             Transaction.organisation_id == organisation_id,
-            Transaction.id.in_(
-                select(Allocation.transaction_id).where(
-                    Allocation.request_id.in_(request_ids), Allocation.reversed_at.is_(None)
-                )
-            ),
+            Transaction.id.in_(select(_linked_transfers(request_ids).c.transaction_id)),
         )
         .order_by(Transaction.id)
         .with_for_update()
     ).all()
-    # A transfer shared with another collection keeps its texts until that collection's data is deleted too.
-    still_needed = (
-        exists()
+    # A transfer that is confirmed or suggested for another collection keeps its texts until that collection's data is
+    # deleted too.
+    needing = (
+        select(PaymentRequest.id)
+        .join(Collection, Collection.id == PaymentRequest.collection_id)
         .where(
+            PaymentRequest.organisation_id == organisation_id, Collection.personal_data_deleted_at.is_(None)
+        )
+    )
+    still_needed = or_(
+        exists().where(
             Allocation.transaction_id == Transaction.id,
             Allocation.reversed_at.is_(None),
-            PaymentRequest.id == Allocation.request_id,
-            Collection.id == PaymentRequest.collection_id,
-            Collection.personal_data_deleted_at.is_(None),
-        )
-        .correlate(Transaction)
+            Allocation.request_id.in_(needing),
+        ),
+        exists().where(
+            MatchSuggestion.transaction_id == Transaction.id,
+            MatchSuggestion.status == "open",
+            MatchSuggestion.request_id.in_(needing),
+        ),
     )
     emptied = session.scalars(
         update(Transaction)
@@ -199,6 +221,8 @@ def delete_personal_data(
         .values(note="")
         .execution_options(synchronize_session=False)
     )
+    # Suggestions for transfers without a note no longer hold.
+    request_matching(session, organisation_id)
     audit.record(
         session,
         organisation_id=organisation_id,
