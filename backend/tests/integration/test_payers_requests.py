@@ -247,7 +247,7 @@ def test_bad_input_is_refused_without_repeating_it(body: dict[str, Any], payers:
 
 def test_an_amount_or_a_price_option_of_this_collection_is_needed(payers: Payers, make: Factory) -> None:
     assert code(payers.add(amount_due=None)) == (422, "amount_missing")
-    assert code(payers.add(price_option_id=str(uuid.uuid4()))) == (422, "price_option_unknown")
+    assert code(payers.add(price_option_id=str(uuid.uuid4()))) == (404, "price_option_unknown")
 
 
 def test_edits_change_only_what_was_sent(payers: Payers, db: Session) -> None:
@@ -298,7 +298,7 @@ def test_payers_of_another_organisation_do_not_exist(
         ),
     ):
         assert code(response) == (404, "not_found")
-    assert other.page(cursor=request_id)["items"] == []
+    assert code(other.caller.get(other.base, params={"cursor": request_id})) == (404, "not_found")
 
 
 # List

@@ -239,7 +239,9 @@ def test_every_answer_stays_out_of_search_engines_caches_and_referrers(page: Pag
         assert "set-cookie" not in answer.headers
 
 
-def test_an_error_on_our_side_is_not_indexed_either(page: Page, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_error_on_our_side_is_not_indexed_either(
+    page: Page, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     def fail(*_: object) -> None:
         raise RuntimeError("database away")
 
@@ -249,3 +251,9 @@ def test_an_error_on_our_side_is_not_indexed_either(page: Page, monkeypatch: pyt
     assert "database away" not in answer.text
     assert answer.headers["x-robots-tag"] == "noindex"
     assert answer.headers["referrer-policy"] == "no-referrer"
+    assert answer.headers["cache-control"] == "no-store"
+    error = answer.json()["error"]
+    assert (error["code"], error["request_id"]) == ("internal_error", answer.headers["x-request-id"])
+    assert [record.name for record in caplog.records if record.levelname == "ERROR"] == [
+        "app.api.public_payments"
+    ]
