@@ -135,7 +135,7 @@ def delete_webhook(webhook_id: uuid.UUID, member: Integrator, session: SessionDe
 
 @router.post("/webhooks/{webhook_id}/test", status_code=202)
 def send_test_event(webhook_id: uuid.UUID, member: Integrator, session: SessionDep) -> DeliveryOut:
-    return _delivery(webhooks.send_test(session, member.organisation_id, webhook_id))
+    return _delivery(webhooks.send_test(session, member.organisation_id, member.user_id, webhook_id))
 
 
 @router.get("/webhook-deliveries")
@@ -147,4 +147,4 @@ def list_deliveries(member: Integrator, session: SessionDep, cursor: uuid.UUID |
 
 @router.post("/webhook-deliveries/{delivery_id}/resend", status_code=202)
 def resend_delivery(delivery_id: uuid.UUID, member: Integrator, session: SessionDep) -> DeliveryOut:
-    return _delivery(webhooks.resend(session, member.organisation_id, delivery_id))
+    return _delivery(webhooks.resend(session, member.organisation_id, member.user_id, delivery_id))
