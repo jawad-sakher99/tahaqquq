@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
@@ -139,6 +139,8 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [checked, setChecked] = useState(false);
+  // The server records one refund for this id, also when a lost answer makes the form send it again.
+  const [refundId] = useState(() => crypto.randomUUID());
 
   const fils = toFils(amount);
   const problem = !fils
@@ -152,12 +154,14 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
     mutationFn: (exactAmount: string) =>
       api<unknown>(`${organisationPath(organisation.id)}/payment-requests/${requestId}/refunds`, {
         method: "POST",
-        body: { amount: exactAmount, note: note.trim() },
+        body: { id: refundId, amount: exactAmount, note: note.trim() },
       }),
     onSuccess: async () => {
       await refresh();
       onClose();
     },
+    // The refund may be recorded although its answer was lost. The list above then shows it.
+    onError: () => refresh(),
   });
 
   return (
@@ -168,7 +172,7 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
         event.preventDefault();
         setChecked(true);
         if (!fils || problem) event.currentTarget.querySelector("input")?.focus();
-        else if (!record.isPending) record.mutate(fromFils(fils));
+        else record.mutate(fromFils(fils));
       }}
     >
       <Notice tone="warning">

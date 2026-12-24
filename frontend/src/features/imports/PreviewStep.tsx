@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Amount } from "@/components/Amount";

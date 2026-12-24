@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { api } from "@/lib/api";
 
 export interface AuditEvent {

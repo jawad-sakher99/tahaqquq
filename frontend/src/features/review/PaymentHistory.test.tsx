@@ -55,7 +55,12 @@ it("counts neither undone money nor refunds as money that can be sent back", asy
   type(/^Amount/, "١٠");
   click("Record refund");
   await wait(50);
-  expect(sent).toEqual([{ path: "payment-requests/request/refunds", body: { amount: "10.000", note: "" } }]);
+  expect(sent).toEqual([
+    {
+      path: "payment-requests/request/refunds",
+      body: { id: expect.any(String) as string, amount: "10.000", note: "" },
+    },
+  ]);
 });
 
 it("records one refund for a double click, also when the phone is too busy to redraw in between", async () => {
@@ -85,4 +90,31 @@ it("shows a viewer the money, and no button that changes it", async () => {
   await open(["view"]);
   expect(screen.getByText("15.000")).toBeVisible();
   expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+it("sends the same refund again after a lost answer, and a new one from a newly opened form", async () => {
+  let lost = true;
+  const { sent } = fakeApi({ suggested: [], history }, (path) => {
+    if (!path.endsWith("/refunds")) return undefined;
+    if (lost) throw new TypeError("connection lost");
+    return new Response("{}", { status: 201 });
+  });
+  renderInOrganisation(<PaymentHistory requestId="request" />);
+  await wait(50);
+  const fill = async () => {
+    click("Record a refund");
+    type(/^Amount/, "3");
+    click("Record refund");
+    await wait(50);
+  };
+  await fill();
+  expect(screen.getByText(/Could not reach the server/)).toBeVisible();
+  lost = false;
+  click("Record refund");
+  await wait(50);
+  await fill();
+  const ids = sent.map(({ body }) => (body as { id: string }).id);
+  expect(ids).toHaveLength(3);
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
 });

@@ -91,8 +91,8 @@ function ReviewQueue({ organisationId }: { organisationId: string }) {
 
   const decide = (decision: Decision, leavesList: boolean) => {
     if (!current) return;
-    actions.decide({ decision, transaction: current.transaction, from: state }, leavesList);
-    if (!leavesList) return;
+    const accepted = actions.decide({ decision, transaction: current.transaction, from: state }, leavesList);
+    if (!accepted || !leavesList) return;
     const following = items[index + 1];
     const neighbour = following ?? items[index - 1];
     open(neighbour ? { state, id: neighbour.transaction.id, index: following ? index : index - 1 } : null);
