@@ -19,7 +19,8 @@
     "csrf_failed": "This page is out of date. Reload it and try again.",
     "forbidden": "You do not have permission to do this.",
     "unknown": "The request could not be completed. Try again, and if it keeps failing send us the number {{requestId}}.",
-    "demo_disabled": "This is switched off in the public demo."
+    "demo_disabled": "This is switched off in the public demo.",
+    "http_error": "The server could not read this request. Reload the page and try again."
   },
   "close": "Close",
   "cancel": "Cancel",
