@@ -125,6 +125,11 @@ def update(
     if auto_confirm is not None:
         organisation.auto_confirm = auto_confirm
     after = {"auto_confirm": organisation.auto_confirm}
+    if organisation.auto_confirm and not before["auto_confirm"]:
+        # Here, because allocations.py imports this module.
+        from app.services.allocations import request_matching
+
+        request_matching(session, organisation_id)
     if name_changed or before != after:
         audit.record(
             session,

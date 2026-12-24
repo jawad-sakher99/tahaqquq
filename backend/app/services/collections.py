@@ -290,6 +290,8 @@ def update_collection(
     collection.opens_at = data.opens_at
     collection.closes_at = data.closes_at
     after = _snapshot(collection, _save_options(session, collection, current, data.price_options))
+    if (before["opens_at"], before["closes_at"]) != (after["opens_at"], after["closes_at"]):
+        request_matching(session, organisation_id)  # the dates decide between payers with similar names
     if changed or before != after:
         audit.record(
             session,
@@ -315,8 +317,6 @@ def open_collection(
     _check_ready(collection.cliq_alias, len(_options(session, organisation_id, [collection.id])))
     if collection.status != "open":
         _set_status(session, collection, actor_id, "open")
-        # Transfers imported before now may belong to its payers.
-        request_matching(session, organisation_id)
     session.commit()
     return view_collection(session, organisation_id, collection.id)
 
@@ -339,6 +339,8 @@ def _set_status(
 ) -> None:
     before = collection.status
     collection.status = status
+    # Open: transfers imported before now may belong to its payers. Closed: what still waits now needs another look.
+    request_matching(session, collection.organisation_id)
     audit.record(
         session,
         organisation_id=collection.organisation_id,
