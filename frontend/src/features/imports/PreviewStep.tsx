@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { useMutation } from "@/lib/useMutation";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,9 @@ export function PreviewStep({ upload, mapping, onChangeColumns, onStarted, cance
   const preview = useQuery({
     queryKey: ["organisations", id, "imports", upload.import.id, "preview", mapping],
     queryFn: ({ signal }) => api<Preview>(`${path}/preview`, { method: "POST", body: { mapping }, signal }),
+    // Starting or cancelling announces itself to every open page, also to this one. The preview of an import that is
+    // no longer open would be an error.
+    enabled: useIsMutating() === 0,
   });
   const start = useMutation({
     mutationFn: () =>
