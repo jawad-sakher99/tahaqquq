@@ -1,0 +1,221 @@
+"""Deleting a collection's personal data: the names go everywhere, the money and the audit log stay."""
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.models import ApiKey, Base, Collection, PaymentRequest, Transaction, WebhookEndpoint
+from app.services import collections, imports, integration, payment_requests, retention
+from app.services.audit import verify_chain
+from tests.factories import Factory
+from tests.integration.money_checks import Action, World, assert_money_is_sound, overlap
+from tests.integration.test_money_allocations import confirm, paid, refund, run, summary, undo
+
+D = Decimal
+
+
+def close(world: World, collection: Collection) -> Action:
+    return lambda s: collections.close_collection(s, world.id, world.owner, collection.id)
+
+
+def delete(world: World, collection: Collection) -> Action:
+    return lambda s: retention.delete_personal_data(s, world.id, world.owner, collection.id, collection.title)
+
+
+def tables_with(db: Session, *words: str) -> set[str]:
+    """Every table in which any column of any row still holds one of the words, also inside JSON and files."""
+    db.rollback()
+    found = set()
+    for table in Base.metadata.sorted_tables:
+        for row in db.execute(select(table)).mappings():
+            content = " ".join(
+                value.decode("utf-8", "replace") if isinstance(value, bytes) else repr(value)
+                for value in row.values()
+            )
+            if any(word.casefold() in content.casefold() for word in words):
+                found.add(table.name)
+    return found
+
+
+def money_rows(db: Session) -> dict[str, list[Any]]:
+    db.rollback()
+    queries = {
+        "transactions": "SELECT id, amount, direction, booked_at, bank_reference, fingerprint FROM transactions",
+        "requests": "SELECT id, amount_due, reference, claimed_at, cancelled_at FROM payment_requests",
+        "allocations": "SELECT * FROM allocations",
+        "refunds": "SELECT id, request_id, amount, created_by FROM refund_records",
+        "audit": "SELECT * FROM audit_events WHERE action <> 'collection.personal_data_deleted'",
+    }
+    return {
+        name: sorted(map(repr, db.execute(text(f"{query} ORDER BY 1")).all()))
+        for name, query in queries.items()
+    }
+
+
+def test_nothing_personal_is_left_in_any_table(
+    client: TestClient, make: Factory, db: Session, run_jobs: Callable[[], int]
+) -> None:
+    """Through the real services: payers from a file and from the API, an imported statement, a refund note."""
+    world = World(make)
+    db.add(
+        WebhookEndpoint(
+            organisation_id=world.id,
+            url="https://receiver.example/hook",
+            secret_encrypted="none",
+            events=["payment.updated"],
+        )
+    )
+    key = ApiKey(
+        id=uuid.uuid4(),
+        organisation_id=world.id,
+        name="Example",
+        prefix="tq_x",
+        key_hash="none",
+        scopes=["payment_requests:write"],
+    )
+    db.add(key)
+    db.commit()
+    payers = "name,phone,email,amount\nZaina Filemark,0791234567,zaina.filemark@example.com,15.000\n"
+    created, _ = payment_requests.import_requests(
+        db, collection=world.collection, content=payers.encode(), actor_id=world.owner
+    )
+    first = created[0][0]
+    second = integration.create_payment_request(
+        db,
+        key,
+        idempotency_key="one",
+        collection_id=world.collection.id,
+        payer_name="Omar Apimark",
+        phone="+962797654321",
+        email="omar.apimark@example.com",
+        amount_due=D("20.000"),
+        price_option_id=None,
+    )
+    statement = "\n".join(
+        [
+            "Date,Description,Sender,Amount,Reference",
+            f"2026-12-01,Zaina Filemark {first['reference']},ZAINA FILEMARK,15.000,REF-1",
+            f"2026-12-02,From Omar Apimark {second['reference']},OMAR APIMARK,19.000,REF-2",
+        ]
+    )
+    upload = imports.upload(db, world.id, world.owner, statement.encode())
+    assert upload.mapping
+    imports.start(db, world.id, world.owner, upload.statement.id, upload.mapping, "Bank")
+    # Only the jobs that are due now. The webhook has no working secret, so its delivery stays in the queue.
+    db.execute(text("UPDATE jobs SET run_after = now() + interval '1 day' WHERE type = 'deliver_webhook'"))
+    db.commit()
+    run_jobs()
+    transfer = db.scalars(select(Transaction).where(Transaction.bank_reference == "REF-2")).one()
+    request = db.get_one(PaymentRequest, uuid.UUID(second["id"]))
+    paid(world, transfer, request, "19.000")
+    run(refund(world, request, "1.000"))
+    db.execute(text("UPDATE refund_records SET note = 'Cash to Omar Apimark'"))
+    db.commit()
+    assert len(world.active()) == 2
+    run(close(world, world.collection))
+
+    words = ("filemark", "apimark", "791234567", "797654321")
+    assert {"payment_requests", "transactions", "refund_records"} <= tables_with(db, *words)
+    before = money_rows(db)
+    run(delete(world, world.collection))
+    assert tables_with(db, *words) == set()
+    assert money_rows(db) == before
+    assert_money_is_sound(world.id)
+    assert client.get(f"/api/public/payments/{created[0][1]}").status_code == 404
+
+
+@pytest.mark.parametrize("state", ["undone", "waiting for review"])
+def test_names_go_from_transfers_that_are_not_confirmed_too(make: Factory, db: Session, state: str) -> None:
+    """The bank note carries the payer's code, so the transfer belongs to this collection for everyone."""
+    world = World(make)
+    request = world.request(payer_name="Zaina Undonemark")
+    transfer = world.paying(request, "14.000", sender_name="ZAINA UNDONEMARK")
+    world.match()
+    if state == "undone":
+        run(undo(world, paid(world, transfer, request, "14.000")))
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert tables_with(db, "undonemark") == set()
+
+
+def test_a_shared_transfer_keeps_its_texts_until_both_collections_are_deleted(
+    make: Factory, db: Session
+) -> None:
+    world = World(make)
+    other = make.collection(world.organisation, title="Trip")
+    a, b = world.request("10.000"), world.request("10.000", collection=other)
+    transfer = world.transfer("20.000", "From Zaina Sharedmark", sender_name="ZAINA SHAREDMARK")
+    run(confirm(world, transfer, (a, "10.000"), (b, "10.000")))
+    for collection in (world.collection, other):
+        run(close(world, collection))
+    run(delete(world, world.collection))
+    assert tables_with(db, "sharedmark") == {"transactions"}
+    run(delete(world, other))
+    assert tables_with(db, "sharedmark") == set()
+    assert_money_is_sound(world.id)
+
+
+@pytest.mark.parametrize("confirm_first", [True, False])
+def test_a_confirmation_at_the_same_moment_leaves_no_name_behind(
+    make: Factory, db: Session, confirm_first: bool
+) -> None:
+    world = World(make)
+    request = world.request()
+    transfer = world.transfer(sender_name="ZAINA RACEMARK")
+    run(close(world, world.collection))
+    actions = [confirm(world, transfer, (request, "15.000")), delete(world, world.collection)]
+    first, second = overlap(*(actions if confirm_first else reversed(actions)))
+    assert first.name == "ok"
+    assert " " not in second.name, second.name
+    assert_money_is_sound(world.id)
+    if world.active():
+        assert tables_with(db, "racemark") == set()
+
+
+@pytest.mark.parametrize("confirm_first", [True, False])
+def test_a_confirmation_for_another_collection_at_the_same_moment_keeps_the_texts(
+    make: Factory, db: Session, confirm_first: bool
+) -> None:
+    world = World(make)
+    other = world.request(collection=make.collection(world.organisation, title="Trip"))
+    transfer = world.transfer("30.000", sender_name="ZAINA OTHERMARK")
+    paid(world, transfer, world.request(), "15.000")
+    run(close(world, world.collection))
+    actions = [confirm(world, transfer, (other, "15.000")), delete(world, world.collection)]
+    first, second = overlap(*(actions if confirm_first else reversed(actions)))
+    assert (first.name, second.name) == ("ok", "ok")
+    if confirm_first:
+        assert tables_with(db, "othermark") == {"transactions"}
+    assert len(world.active()) == 2
+    assert_money_is_sound(world.id)
+
+
+def test_reports_and_undo_still_work_after_the_deletion(make: Factory, db: Session) -> None:
+    world = World(make)
+    request = world.request()
+    allocation = paid(world, world.transfer(), request, "15.000")
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert summary(world, request).status == "paid"
+    run(undo(world, allocation))
+    world.match()
+    assert summary(world, request).status == "unpaid"
+    assert world.active() == []
+    assert verify_chain(db, world.id).intact
+
+
+def test_deleted_names_never_match_a_sender(make: Factory) -> None:
+    world = World(make)
+    request = world.request()
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    transfer = world.transfer(sender_name="—", booked_at=datetime.now(UTC))
+    world.match()
+    assert request.id not in world.suggested(transfer)
