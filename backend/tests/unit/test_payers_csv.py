@@ -167,7 +167,7 @@ def test_a_phone_that_cannot_be_called_is_refused(text: str) -> None:
         normalise_phone(text)
 
 
-@pytest.mark.parametrize("name", ["", "  ", "a\x00b", "a\x7fb", "x" * 201])
+@pytest.mark.parametrize("name", ["", "  ", "a\x00b", "a\x7fb", "a\ud800", "x" * 201])
 def test_a_name_that_cannot_be_shown_is_refused(name: str) -> None:
     with pytest.raises(ValueError):
         clean_name(name)
