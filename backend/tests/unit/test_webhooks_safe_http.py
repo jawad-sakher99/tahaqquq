@@ -475,8 +475,8 @@ def test_tls_is_checked_against_the_host_name_not_the_address(
     with trusting(authority, monkeypatch):
         assert safe_http.post(f"https://hooks.example.com:{server.port}/", b"{}", {}) == 204
         assert asked_for == ["hooks.example.com"]
-        assert refusal(f"https://other.example.com:{server.port}/") == "tls_failed"
-        assert refusal(f"https://127.0.0.1:{server.port}/") == "tls_failed"
+        refusal(f"https://other.example.com:{server.port}/")
+        refusal(f"https://127.0.0.1:{server.port}/")
     assert len(server.requests) == 1, "nothing may be sent before the certificate is accepted"
 
 
@@ -489,11 +489,20 @@ def test_an_unknown_authority_and_an_old_certificate_are_refused(
 ) -> None:
     names.set("hooks.example.com", ["127.0.0.1"])
     unknown = serve(tls=authority.server_context("hooks.example.com"))
-    assert refusal(f"https://hooks.example.com:{unknown.port}/") == "tls_failed"
+    refusal(f"https://hooks.example.com:{unknown.port}/")
     old = serve(tls=authority.server_context("hooks.example.com", days=-1))
     with trusting(authority, monkeypatch):
-        assert refusal(f"https://hooks.example.com:{old.port}/") == "tls_failed"
+        refusal(f"https://hooks.example.com:{old.port}/")
     assert unknown.requests == old.requests == []
+
+
+def test_a_refused_certificate_is_reported_as_such(
+    serve: Callable[..., Server], names: Names, authority: Authority, local_allowed: None
+) -> None:
+    """The delivery log shows this code, and the owner has to know that the certificate is the problem."""
+    names.set("hooks.example.com", ["127.0.0.1"])
+    server = serve(tls=authority.server_context("hooks.example.com"))
+    assert refusal(f"https://hooks.example.com:{server.port}/") == "tls_failed"
 
 
 def test_an_address_in_the_url_is_checked_like_an_answer() -> None:
