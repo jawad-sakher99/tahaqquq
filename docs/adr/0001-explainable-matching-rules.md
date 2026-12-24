@@ -35,7 +35,8 @@ Where the rules overlap, the more careful one wins:
 The check character is Luhn mod 32, which catches every single wrong character and every swap of neighbours except 0 with Z.
 New codes never contain 0 next to Z, so that swap cannot turn one of our codes into another.
 
-Names are reduced to consonants in one alphabet and compared word by word. They only lead to M5 or M6.
+Names are reduced to consonants in one alphabet and compared word by word. A word with two plausible readings keeps both: "Alomari" has
+an article and "Alawneh" does not, and ذ is written "th" or "dh". They only lead to M5 or M6.
 
 ## Consequences
 

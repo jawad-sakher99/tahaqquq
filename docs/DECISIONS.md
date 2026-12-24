@@ -33,3 +33,8 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | One guard around every change in the web app, kept closed for 350 ms after a success | A fast second click was sent before the button looked busy, and the second click of a pair landed on the opposite button | A fix in each button, an idempotency key on every route |
 | 2026-12-24 | The form of a refund makes the id of its refund | A double tap, a lost answer or a second try records one refund | Only blocking the button |
 | 2026-12-24 | The web app works without browser storage, but then forgets the language and the theme | A payer with blocked storage must still see the page with the code | Asking the payer to change a setting |
+| 2026-12-24 | Engine version 2: a name whose spelling is unclear keeps both readings | العمري and "Al-Omari" were read as different people. A name is only ever a hint for review | A list of exceptions for names such as Elias and Alawneh |
+| 2026-12-24 | The simulator uses only payers with the status `unpaid` from an app export | Its answer key needs the whole amount to be due | Reading what is still owed from partly paid rows |
+| 2026-12-24 | A price option that is not in the collection answers 404 with its own code `price_option_unknown` | Another organisation's record is always 404, and the web app can still say what to do | 422, or the general `not_found` |
+| 2026-12-24 | Unexpected errors are answered inside all other middleware | The 500 then has the request id, the security headers and `no-store`, and its log line has the same id | Only the framework's handler, which runs outside |
+| 2026-12-24 | A body that cannot be read at all answers 400 `invalid_input` | The web app has a sentence for it | A new code |
