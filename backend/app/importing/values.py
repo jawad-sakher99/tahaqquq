@@ -14,14 +14,17 @@ DateFormat = Literal["DMY", "MDY", "YMD"]
 
 AMMAN = ZoneInfo("Asia/Amman")
 
-# Arabic-Indic and Persian digits, the Arabic decimal and thousands marks, and the longer minus signs.
-_SYMBOLS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬،−–", "01234567890123456789.,,--")
+# Arabic-Indic and Persian digits, the Arabic decimal mark and comma, and the longer minus signs.
+_SYMBOLS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫،−–", "01234567890123456789.,--")
 
 _CURRENCY = r"(?:JOD|JD|د\. ?[أا]\.?|دينار(?: أردني)?)"
 _CURRENCY_AROUND = re.compile(rf"^{_CURRENCY} ?| ?{_CURRENCY}$", re.IGNORECASE)
+# "12,500" can mean 12.5 or 12500 dinars. Commas mean thousands only when there are two, or a decimal point follows.
+# The Arabic thousands mark has one meaning.
+_THOUSANDS = r"[1-9][0-9]{0,2}(?:(?:,[0-9]{3})+(?=\.)|(?:,[0-9]{3}){2,}|(?:٬[0-9]{3})+)"
 _AMOUNT = re.compile(
     r"(?P<open>\()? ?(?P<sign>[+-])? ?"
-    r"(?P<number>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,3})?|\.[0-9]{1,3})"
+    rf"(?P<number>(?:{_THOUSANDS}|[0-9]+)(?:\.[0-9]{{1,3}})?|\.[0-9]{{1,3}})"
     r" ?(?P<trailing>-)? ?(?P<close>\))?"
 )
 
@@ -34,13 +37,15 @@ _DATE = re.compile(
 
 def parse_amount(text: str) -> Decimal:
     """Raises ValueError unless the text is exactly one amount with at most 3 decimals."""
+    if any(character.isnumeric() and not character.isdecimal() for character in text):
+        raise ValueError("not an ordinary digit")  # NFKC would turn 10² into 102
     text = unicodedata.normalize("NFKC", text).translate(_SYMBOLS).strip()
     found = _AMOUNT.fullmatch(_CURRENCY_AROUND.sub("", text))
     if not found or bool(found["open"]) != bool(found["close"]):
         raise ValueError("not an amount")
     if sum(bool(found[mark]) for mark in ("open", "sign", "trailing")) > 1:
         raise ValueError("more than one sign")
-    value = Decimal(found["number"].replace(",", ""))
+    value = Decimal(re.sub("[,٬]", "", found["number"]))
     if value > MAX_AMOUNT:
         raise ValueError("too large")
     negative = found["open"] or found["trailing"] or found["sign"] == "-"

@@ -22,6 +22,8 @@ AMOUNTS = st.integers(1, 999_999_999_999).map(lambda fils: Decimal(fils).scaleb(
         (".500", "0.5"),
         ("1,234.500", "1234.5"),
         ("1,234,567.891", "1234567.891"),
+        ("1,234,567", "1234567"),
+        ("١٢٬٥٠٠", "12500"),
         ("999999999.999", "999999999.999"),
         ("١٬٢٣٤٫٥٠٠", "1234.5"),
         ("۱٬۲۳۴٫۵۰۰", "1234.5"),
@@ -64,7 +66,7 @@ def test_what_is_not_certainly_one_amount_is_refused(text: str) -> None:
         parse_amount(text)
 
 
-@pytest.mark.parametrize("text", ["0,500", "٠,٥٠٠", "0،500", "000,015"])
+@pytest.mark.parametrize("text", ["0,500", "٠,٥٠٠", "0،500", "000,015", "٠٬٥٠٠", "0,500.000", "0,500,000"])
 def test_a_decimal_comma_after_a_zero_is_not_read_as_thousands(text: str) -> None:
     with pytest.raises(ValueError):
         parse_amount(text)
@@ -77,7 +79,7 @@ def test_a_comma_that_can_mean_two_amounts_is_refused(text: str) -> None:
         parse_amount(text)
 
 
-@pytest.mark.parametrize("text", ["10²", "10₂"])
+@pytest.mark.parametrize("text", ["10²", "10₂", "1⁰", "①5", "1㉑"])
 def test_a_raised_digit_is_not_an_ordinary_digit(text: str) -> None:
     with pytest.raises(ValueError):
         parse_amount(text)
