@@ -254,14 +254,14 @@ interface Person {
 
 interface Fixtures {
   /** Messages the browser may write for this test, such as a request that the test makes fail on purpose. */
-  allowedErrors: RegExp[];
+  allowedErrors: RegExp;
   watchErrors: undefined;
   /** The owner's browser, signed in. */
   owner: Person;
 }
 
 export const test = base.extend<Fixtures, { ownerEmail: string }>({
-  allowedErrors: [async ({}, use) => use([]), { scope: "test" }],
+  allowedErrors: [/(?!)/, { option: true }],
   watchErrors: [
     async ({ context, allowedErrors }, use) => {
       const errors: string[] = [];
@@ -270,7 +270,7 @@ export const test = base.extend<Fixtures, { ownerEmail: string }>({
       });
       context.on("weberror", (error) => errors.push(String(error.error())));
       await use(undefined);
-      expect(errors.filter((error) => !allowedErrors.some((allowed) => allowed.test(error)))).toEqual([]);
+      expect(errors.filter((error) => !allowedErrors.test(error))).toEqual([]);
     },
     { auto: true },
   ],
