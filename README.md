@@ -29,6 +29,8 @@ The app is in English and Arabic, with a full right-to-left layout.
 
 ## Screens
 
+![Confirming one transfer that pays for two people, and the total going up](docs/images/review.gif)
+
 | | |
 |---|---|
 | ![The overview says who still owes money and what needs attention](docs/images/overview.png) | ![A transfer next to the payment it may belong to, with the reasons](docs/images/review.png) |
@@ -70,10 +72,10 @@ Measured on 2026-12-24 with invented data.
 | Wrong automatic confirmations | 0 in 150,000 synthetic transactions ([benchmark](docs/BENCHMARK.md)) |
 | Certain payments confirmed without a person | 66,079 of 66,079 |
 | Import of a statement with 10,000 rows | 5.7 s, and 7.5 s until its 1,000 payments are confirmed |
-| The payer's page at 50 requests a second | 95% answered within 23 ms, no errors in 2,001 requests |
-| Upgrade on Kubernetes while requests arrive | 229 of 229 answered |
+| The payer's page at 50 requests a second | 95% answered within 24 ms, no errors in 2,001 requests |
+| Upgrade on Kubernetes at 30 requests a second | 3,001 of 3,001 answered |
 | A broken release | Rolled back on its own, 1,333 of 1,333 requests answered meanwhile |
-| Automated tests | 1,967 for the server, 254 for the web app and 50 in a real browser |
+| Automated tests | 1,967 for the server, 256 for the web app and 50 in a real browser |
 
 The speeds come from one laptop, with the load generator on the same machine. The k6 scripts are in [load](load).
 
