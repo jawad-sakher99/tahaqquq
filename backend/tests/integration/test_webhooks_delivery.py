@@ -214,7 +214,8 @@ def test_each_change_of_a_payment_is_one_event_in_order(
     assert shop.owner.post(f"{shop.base}/allocations/{allocation}/reverse").status_code == 204
     assert shop.owner.request("PATCH", path, json={"amount_due": "20.000"}).status_code == 200
     shop.confirm(shop.make.transaction(shop.statement), request)
-    assert shop.owner.post(f"{path}/refunds", json={"amount": "5.000", "note": "x"}).status_code == 201
+    refund = {"id": str(uuid.uuid4()), "amount": "5.000", "note": "x"}
+    assert shop.owner.post(f"{path}/refunds", json=refund).status_code == 201
     assert shop.owner.post(f"{path}/cancel").status_code == 200
     run_jobs()
 

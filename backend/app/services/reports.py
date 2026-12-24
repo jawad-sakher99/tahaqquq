@@ -29,13 +29,16 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, not_found
 from app.core.money import format_money
+from app.importing.values import AMMAN
+from app.matching.reference import find_codes
 from app.models import Allocation, Collection, MatchSuggestion, PaymentRequest, StatementImport, Transaction
 from app.models.bank import ImportStatus
 from app.models.collections import CollectionStatus
-from app.services.request_summary import RequestSummary, has_status, summarise, summary_query
+from app.services.request_summary import RequestSummary, has_status, summaries, summarise, summary_query
 from app.services.status import ZERO, PaymentStatus, balances
 
 OWING_ON_DASHBOARD = 8
+RETURNED_ON_DASHBOARD = 5
 
 # A sum can have more digits than `Money` allows for one amount.
 Total = Annotated[Decimal, PlainSerializer(format_money, return_type=str, when_used="json")]
@@ -76,6 +79,11 @@ class LastImport(BaseModel):
     finished_at: datetime | None
 
 
+class MaybeReturned(BaseModel):
+    count: int
+    items: list[RequestSummary]  # the first few
+
+
 class Dashboard(BaseModel):
     totals: Totals
     counts: dict[PaymentStatus, int]
@@ -87,6 +95,8 @@ class Dashboard(BaseModel):
     # For the whole organisation: a transfer that matches nobody belongs to no collection.
     review: ReviewWaiting
     last_import: LastImport | None
+    # Paid here, but money went out with their code and no refund record explains it.
+    maybe_returned: MaybeReturned
 
 
 class CollectionReport(BaseModel):
@@ -226,7 +236,72 @@ def dashboard(session: Session, organisation_id: uuid.UUID, collection_id: uuid.
         collections=[CollectionTotals.model_validate(row) for row in by_collection],
         review=_review_waiting(session, organisation_id),
         last_import=LastImport.model_validate(last_import) if last_import else None,
+        maybe_returned=_maybe_returned(session, organisation_id, collection_id),
     )
+
+
+def _maybe_returned(
+    session: Session, organisation_id: uuid.UUID, collection_id: uuid.UUID | None
+) -> MaybeReturned:
+    """Requests with money that still counts as paid, although a later bank row sent money out with their code.
+
+    Compares days, because many statements have no time. One row can name several codes, for a transfer that was split.
+    It is explained when the refunds of all of them together cover it.
+    """
+    # shortcut: reads every outgoing note on each call; store the codes at import when statements reach 100,000 rows.
+    outgoing = session.execute(
+        select(Transaction.booked_at, Transaction.amount, Transaction.note).where(
+            Transaction.organisation_id == organisation_id,
+            Transaction.direction == "out",
+            Transaction.note != "",
+        )
+    )
+    rows = [
+        (booked_at.astimezone(AMMAN).date(), amount, codes)
+        for booked_at, amount, note in outgoing
+        if (codes := find_codes(note))
+    ]
+    if not rows:
+        return MaybeReturned(count=0, items=[])
+
+    balance = balances()
+    paid_since = (
+        select(func.min(Transaction.booked_at))
+        .join(Allocation, Allocation.transaction_id == Transaction.id)
+        .where(Allocation.request_id == PaymentRequest.id, Allocation.reversed_at.is_(None))
+        .correlate(PaymentRequest)
+        .scalar_subquery()
+    )
+    named = {
+        row.reference: row
+        for row in session.execute(
+            select(
+                PaymentRequest.id,
+                PaymentRequest.reference,
+                PaymentRequest.collection_id,
+                balance.c.paid,
+                balance.c.refunded,
+                paid_since.label("paid_since"),
+            )
+            .join(balance, balance.c.request_id == PaymentRequest.id)
+            .where(
+                PaymentRequest.organisation_id == organisation_id,
+                PaymentRequest.reference.in_({code for _, _, codes in rows for code in codes}),
+            )
+        )
+    }
+    found = []
+    for code, request in named.items():
+        if request.paid <= 0 or collection_id not in (None, request.collection_id):
+            continue
+        since = request.paid_since.astimezone(AMMAN).date()
+        later = [(amount, codes) for day, amount, codes in rows if code in codes and day >= since]
+        together = {other for _, codes in later for other in codes if other in named}
+        if sum((amount for amount, _ in later), ZERO) > sum((named[c].refunded for c in together), ZERO):
+            found.append(request.id)
+    shown = summaries(session, organisation_id, found)
+    items = sorted(shown.values(), key=lambda item: (item.payer_name, item.id))
+    return MaybeReturned(count=len(items), items=items[:RETURNED_ON_DASHBOARD])
 
 
 def collection_report(

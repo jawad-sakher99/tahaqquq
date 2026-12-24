@@ -506,6 +506,7 @@ def test_only_five_unfinished_uploads_keep_their_file(statements: Statements, db
     assert db.scalar(kept) == 5
 
 
+@pytest.mark.usefixtures("frozen_limits")
 def test_uploads_are_limited_per_hour(statements: Statements, db: Session) -> None:
     for _ in range(30):
         hit(db, f"import-upload:{statements.caller.user_id}", 30, timedelta(hours=1))

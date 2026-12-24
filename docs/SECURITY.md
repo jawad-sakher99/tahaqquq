@@ -37,7 +37,7 @@ Tahaqquq holds no money and no bank sign-in, so there is none to steal.
 
 | Threat | What stops it |
 |---|---|
-| Wrong automatic confirmation | Only rule M1 confirms: `matching/engine.py` `_by_code`, `_is_exact`. `services/matching.py` `_is_certain` checks again and sends split, undone, refunded, repeated or returned money to a person |
+| Wrong automatic confirmation | Only rule M1 confirms: `matching/engine.py` `_by_code`, `_is_exact`. `services/matching.py` `_is_certain` checks again and sends split, undone, refunded, repeated, returned or turned down money to a person |
 | A decision on old data | `services/matching.py` `match_transactions` locks the rows, reads them again and leaves alone what changed |
 | Money counted twice | Row locks in `services/allocations.py`, then the database trigger `check_allocation`. One lock order, see [ADR 0002](adr/0002-money-guards.md) |
 | A bank row imported twice | Fingerprints in `importing/statement.py`, a unique constraint, and the warning `may_repeat` for other columns |
@@ -75,7 +75,7 @@ These are the points of section 6 of the plan.
 | Exports neutralise formulas | `core/csv_export.py` `safe_cell`, `services/excel_export.py` `_Sheet`, `frontend/src/features/payers/csv.ts` | `test_money_reports.py` for Excel: `test_the_excel_files_hold_the_same_numbers`. No test for `csv.ts` |
 | Security headers and CSP | `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` `SecurityHeadersMiddleware`, `core/api_defaults.py` (no caching) | `test_static_site.py`: `test_every_answer_has_the_security_headers`. `test_access_errors.py`: `test_a_crash_has_the_security_headers_of_single_service_hosting`, `test_no_answer_may_be_cached`. No automated test for nginx |
 | Containers without root, read-only filesystem | `compose.prod.yaml`, `infra/helm/tahaqquq/templates/_helpers.tpl` | No automated test. Development containers run as root. A host that runs `single.Dockerfile` decides about the filesystem |
-| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data` | `test_money_privacy.py`: `test_nothing_personal_is_left_in_any_table`, `test_a_confirmation_at_the_same_moment_leaves_no_name_behind` |
+| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data`, `empty_unneeded_texts` | `test_money_privacy.py`: `test_nothing_personal_is_left_in_any_table`, `test_a_confirmation_at_the_same_moment_leaves_no_name_behind`, `test_a_name_goes_when_the_last_collection_stops_needing_it` |
 | The audit log keeps ids, not names | `services/audit.py` `record`. No caller passes a name, contact detail, note or address | `test_access_audit.py`: `test_a_change_and_its_event_are_one_transaction` looks at the event of every recorded tenant route, `test_changes_outside_the_organisations_address_are_recorded` |
 | Each role does only what the plan allows | `core/permissions.py`, `api/deps.py` `require`. Services check again under a lock: `services/organisations.py` `hold_permission`, `lock_for` | `test_access_permissions.py`: `test_a_permitted_role_gets_through`, `test_everyone_else_is_refused_and_changes_nothing`. `test_access_organisations.py`: `test_a_change_that_waited_for_a_role_change_is_refused` |
 | A changed audit log is noticed | `services/audit.py` `verify_chain` | `test_access_audit.py`: changed, deleted, swapped and moved rows. What it cannot see is under Known limits |
@@ -87,11 +87,11 @@ These are the points of section 6 of the plan.
 **Money**
 
 - **We believe the uploaded file.** A treasurer can upload an invented statement or choose the wrong columns. The audit log shows who did it.
-- **A transfer that is returned later stays confirmed.** If the outgoing row arrives after the confirmation, nobody is told. A person
-  has to undo it or record a refund.
-- **The same bank row from another file layout is stored as a second transfer.** The preview warns. It cannot pay on its own a request that already got
-  a transfer of the same amount, but a person can confirm it.
-- **Two clicks on "record refund" record two refunds,** up to what was paid. A refund record cannot be removed.
+- **A transfer that is returned later stays confirmed.** The dashboard lists the payment if the outgoing row names its code. A person
+  has to undo it or record a refund. A return without the code is not noticed.
+- **The same bank row from another file layout is stored as a second transfer.** The preview and the review queue warn. It cannot pay on
+  its own a request that already got a transfer of the same amount, but a person can confirm it.
+- **A refund record cannot be removed.** The form gives each refund an id, so two clicks record one refund.
 
 **Access**
 
@@ -104,15 +104,17 @@ These are the points of section 6 of the plan.
 
 **Privacy**
 
-- Deleting personal data does not reach transfers that were never confirmed, or backups. Backups are not encrypted.
+- Deleting personal data does not reach backups, money going out, or transfers that were never confirmed or suggested for the
+  collection. Backups are not encrypted.
+- A transfer that another collection needs keeps its sender and note. The daily clean-up empties them after that need ends.
 - An invitation email shows the organisation's name, which its owner chooses freely.
 
 **Operations**
 
 - The app connects as the owner of its tables. Whoever takes over the app or the database can remove the triggers and write a new audit chain.
   The chain only proves something if its last hash is also kept elsewhere: events cut off the end leave a chain that looks whole.
-- The database refuses to change or delete an audit event, but the table's owner can still empty it with `TRUNCATE`. The check then
-  reports a broken log.
+- The database refuses to change or delete an audit event and to empty the table with `TRUNCATE`
+  (`test_money_guards.py`: `test_the_audit_log_cannot_be_truncated`), as long as the triggers are there.
 - Webhooks run after all other jobs, but organisations still wait for each other's slow receivers.
 - Audit checks, exports and open WebSockets have no limit per user.
 - Base images are chosen by tag, not by digest.

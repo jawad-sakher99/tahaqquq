@@ -158,6 +158,7 @@ def test_a_failure_after_the_insert_adds_nobody(
     assert request_count(db) == 0
 
 
+@pytest.mark.usefixtures("frozen_limits")
 def test_payer_lists_are_limited(payers: Payers, db: Session) -> None:
     assert code(payers.load(b"x" * 1_000_001)) == (413, "payer_file_too_large")
     for _ in range(29):  # the refused file above counts too
