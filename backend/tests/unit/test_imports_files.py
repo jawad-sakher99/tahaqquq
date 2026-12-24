@@ -18,6 +18,7 @@ from app.importing.files import (
     MAX_CELL,
     MAX_FILE_BYTES,
     MAX_ROWS,
+    MAX_SHEET_ROWS,
     NO_VALUE,
     FileProblem,
     Row,
@@ -112,12 +113,11 @@ def test_lines_are_counted_as_an_editor_shows_them() -> None:
 def test_a_broken_quote_never_swallows_the_rows_after_it() -> None:
     assert problem(b'a,b\n"x"y,2\n') == "unreadable_file"
     for text in ('a,b\n1,"open\n2,3\n4,5\n', "a,b\n" + "1,2\n" * 200 + '1,"open\n2,3\n'):
-        try:
-            [rows] = read_sheets(text.encode())
-        except FileProblem as refused:
-            assert refused.code == "unreadable_file"
-        else:
-            assert len(rows) == text.count("\n")
+        assert problem(text.encode()) == "unreadable_file"
+
+
+def test_a_quote_that_breaks_only_the_wrong_separator_is_no_problem() -> None:
+    assert cells(b'a;b;c\n1;x,"y";2\n') == [["a", "b", "c"], ["1", 'x,"y"', "2"]]
 
 
 def test_invisible_marks_and_hard_spaces_do_not_make_texts_different() -> None:
@@ -256,12 +256,12 @@ def test_a_million_empty_rows_do_not_hold_up_the_server() -> None:
     content = _mostly_empty(1_000_000)
     assert len(content) < MAX_FILE_BYTES
     started = time.perf_counter()
-    assert cells(content) == [["7"]]
-    assert time.perf_counter() - started < 25  # 7 s when measured alone
+    assert problem(content) == "too_many_rows"
+    assert time.perf_counter() - started < 5
 
 
 def test_empty_rows_do_not_fill_the_memory() -> None:
-    content = _mostly_empty(100_000)
+    content = _mostly_empty(MAX_SHEET_ROWS)
     tracemalloc.start()
     try:
         assert cells(content) == [["7"]]

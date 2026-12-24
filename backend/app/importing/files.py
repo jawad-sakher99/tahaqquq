@@ -10,6 +10,7 @@ import warnings
 import zipfile
 from collections import Counter
 from collections.abc import Generator, Iterable, Iterator
+from contextlib import suppress
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import TracebackType
@@ -27,6 +28,8 @@ if not DEFUSEDXML:
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 20_000
+# Blank rows of a sheet count here only. Reading a million of them would hold a processor for seconds.
+MAX_SHEET_ROWS = 100_000
 # The header is one of the first rows; what stands above it does not count as data.
 HEADER_ROWS = 30
 MAX_COLUMNS = 64
@@ -162,11 +165,10 @@ def _delimiter(text: str) -> str:
 
     def score(delimiter: str) -> int:
         widths: Counter[int] = Counter()
-        try:
+        # A broken quote ends the count but not the choice, so the real reader meets it too and refuses the file.
+        with suppress(csv.Error):
             for (_, values), _ in zip(_csv_lines(text, delimiter), range(100), strict=False):
                 widths[len(values)] += 1
-        except csv.Error:
-            return -1
         return max(((width - 1) * count for width, count in widths.items() if width), default=0)
 
     return max(",;\t", key=score)
@@ -224,8 +226,12 @@ class _SheetParser(WorkSheetParser):
     """Reads only the rows. The rest of a sheet (headers, links, rules) is untrusted input we do not need."""
 
     def parse(self) -> Generator[Any]:
+        count = 0
         for _, element in iterparse(self.source, forbid_dtd=True):
             if element.tag == ROW_TAG:
+                count += 1
+                if count > MAX_SHEET_ROWS:
+                    raise too_many_rows()
                 row = self.parse_row(element)
                 element.clear()
                 yield row
