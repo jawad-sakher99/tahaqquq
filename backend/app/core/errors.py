@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.logging import request_id_var
 
@@ -39,6 +40,7 @@ def not_found() -> AppError:
 
 
 _HTTP_CODES = {
+    400: "invalid_input",  # a body that cannot be read at all
     401: "unauthenticated",
     403: "forbidden",
     404: "not_found",
@@ -54,7 +56,43 @@ def _response(
     return JSONResponse({"error": body}, status_code=status, headers=headers)
 
 
+def _internal_error() -> JSONResponse:
+    return _response(500, "internal_error", "Something went wrong on our side.")
+
+
+class CrashMiddleware:
+    """Answers an unexpected error inside all other middleware, so the 500 gets the same headers as every answer.
+
+    A handler for Exception runs outside of them: the request id is gone by then, for the answer and for the log.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def noted_send(message: Message) -> None:
+            nonlocal started
+            started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, noted_send)
+        except Exception:
+            if started:  # half an answer is on its way, so only closing the connection can tell the caller
+                raise
+            logger.exception("unexpected error")
+            await _internal_error()(scope, receive, send)
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    """Call it before adding other middleware: the first one added is the innermost."""
+    app.add_middleware(CrashMiddleware)
+
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
         return _response(exc.status, exc.code, exc.message, exc.details, exc.headers)
@@ -72,4 +110,5 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
-        return _response(500, "internal_error", "Something went wrong on our side.")
+        """The last guard, for an error in the middleware itself."""
+        return _internal_error()

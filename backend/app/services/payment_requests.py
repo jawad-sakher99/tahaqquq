@@ -76,12 +76,14 @@ def list_requests(
             matches.append(PaymentRequest.phone.contains(_phone_part(term), autoescape=True))
         query = query.where(or_(*matches))
     if after:
-        last = select(PaymentRequest.payer_name, PaymentRequest.id).where(
-            PaymentRequest.id == after, PaymentRequest.organisation_id == organisation_id
-        )
-        query = query.where(
-            tuple_(PaymentRequest.payer_name, PaymentRequest.id) > last.correlate(None).scalar_subquery()
-        )
+        last = session.execute(
+            select(PaymentRequest.payer_name, PaymentRequest.id).where(
+                PaymentRequest.id == after, PaymentRequest.organisation_id == organisation_id
+            )
+        ).one_or_none()
+        if last is None:
+            raise not_found()
+        query = query.where(tuple_(PaymentRequest.payer_name, PaymentRequest.id) > tuple_(*last))
     query = query.order_by(PaymentRequest.payer_name, PaymentRequest.id).limit(limit + 1)
     rows = [
         (summarise(request, title, allocated, refunded), request)
@@ -127,7 +129,7 @@ def create_request(
             )
         )
         if option is None:
-            raise AppError(422, "price_option_unknown", "The price option is not part of this collection.")
+            raise AppError(404, "price_option_unknown", "The price option is not part of this collection.")
         amount_due = amount_due or option.amount
     if amount_due is None:
         raise AppError(422, "amount_missing", "Send an amount or a price option.")
