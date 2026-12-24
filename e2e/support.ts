@@ -45,7 +45,9 @@ for (const file of readdirSync(LOCALES, { recursive: true, encoding: "utf8" })) 
   collect(readWords(path.join(LOCALES, file)), "");
 }
 
-export const newEmail = (name = "person") => `${name}-${randomUUID()}@example.com`;
+if (!allKeys.has("statement.outgoing")) throw new Error("The app's words were not found");
+
+export const newEmail = (name = "person") => `${name}-${randomUUID().slice(0, 8)}@example.com`;
 
 /** The newest link that was mailed to this address. Mailpit is shared, so only this address is ever asked for. */
 export async function mailedLink(email: string, page: string): Promise<string> {
