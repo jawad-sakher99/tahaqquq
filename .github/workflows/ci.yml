@@ -1,7 +1,8 @@
 name: CI
 
-# Manual only while features are being built. The pull request and main triggers come back with the test stage.
 on:
+  pull_request:
+  push: { branches: [main] }
   workflow_dispatch:
 
 concurrency:
@@ -14,6 +15,7 @@ permissions:
 env:
   TEST_DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
   DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
+  SECRET_KEY: only-for-tests-in-ci-0123456789abcdef
 
 jobs:
   backend-quality:
@@ -64,7 +66,7 @@ jobs:
         with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
       - run: uv sync --locked
       - name: Only one head
-        run: test "$(uv run alembic heads | wc -l)" -le 1
+        run: test "$(uv run alembic heads | grep -c head)" -eq 1
       - run: uv run alembic upgrade head
       - run: uv run alembic check
       - run: uv run alembic downgrade base
@@ -85,6 +87,33 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+
+  end-to-end:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: tahaqquq, POSTGRES_PASSWORD: tahaqquq, POSTGRES_DB: tahaqquq }
+        ports: ["25432:5432"]
+        options: --health-cmd "pg_isready -U tahaqquq" --health-interval 3s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports: ["28025:8025", "21025:1025"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: uv sync --locked
+        working-directory: backend
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: frontend
+      - run: npm ci --no-audit --no-fund && npm run typecheck && npm test
+        working-directory: e2e
 
   secrets:
     name: Secret scan

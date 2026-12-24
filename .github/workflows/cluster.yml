@@ -1,7 +1,10 @@
 name: Cluster deployment
 
-# Manual only while features are being built. The pull request and main triggers come back with the test stage.
 on:
+  pull_request: { paths: ["infra/**", "load/**", ".github/workflows/cluster.yml"] }
+  push:
+    branches: [main]
+    paths: ["infra/**", "load/**", "backend/**", "frontend/**", ".github/workflows/cluster.yml"]
   workflow_dispatch:
 
 concurrency:

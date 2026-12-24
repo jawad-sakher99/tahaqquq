@@ -17,7 +17,8 @@ ports:
 options:
   k3d:
     wait: true
-    timeout: 180s
+    # Includes the first download of the k3s image.
+    timeout: 900s
   kubeconfig:
     updateDefaultKubeconfig: true
     # Every command names the context k3d-tahaqquq, so the current context of other projects stays as it is.

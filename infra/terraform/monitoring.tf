@@ -141,7 +141,7 @@ resource "helm_release" "grafana" {
       # oauth2-proxy has checked the user, and only Traefik can reach this pod. The dashboards are code, so everyone only views.
       "auth.proxy" = { enabled = true, header_name = "X-Auth-Request-Email", header_property = "email", auto_sign_up = true }
       users        = { auto_assign_org_role = "Viewer" }
-      dashboards = { default_home_dashboard_path = "/etc/grafana/dashboards/overview.json" }
+      dashboards   = { default_home_dashboard_path = "/etc/grafana/dashboards/overview.json" }
       # No usage reports or update checks.
       analytics = { reporting_enabled = false, check_for_updates = false, check_for_plugin_updates = false }
       news      = { news_feed_enabled = false }

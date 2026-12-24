@@ -1,7 +1,7 @@
 name: Images
 
-# Manual only while features are being built. The trigger for main comes back with the test stage.
 on:
+  push: { branches: [main] }
   workflow_dispatch:
 
 concurrency:
@@ -24,8 +24,9 @@ jobs:
         include:
           - { name: api, context: backend, file: infra/docker/backend.prod.Dockerfile, publish: true }
           - { name: web, context: frontend, file: infra/docker/web.prod.Dockerfile, publish: true }
-          # The hosting provider builds this one itself. Here it is only built and scanned.
+          # The hosting provider builds `single` itself, and Compose builds `backup`. Here they are only built and scanned.
           - { name: single, context: ., file: infra/docker/single.Dockerfile, publish: false }
+          - { name: backup, context: backend, file: infra/backup/Dockerfile, publish: false }
     env:
       IMAGE: ghcr.io/jawad-sakher99/tahaqquq-${{ matrix.name }}
     steps:
@@ -38,7 +39,9 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
-          build-contexts: nginx=infra/docker/nginx
+          build-contexts: |
+            nginx=infra/docker/nginx
+            scripts=infra/backup
           build-args: APP_VERSION=${{ github.sha }}
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           load: true
@@ -77,7 +80,9 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
-          build-contexts: nginx=infra/docker/nginx
+          build-contexts: |
+            nginx=infra/docker/nginx
+            scripts=infra/backup
           build-args: APP_VERSION=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
