@@ -107,7 +107,7 @@ resource "kubernetes_secret_v1" "dex" {
 resource "helm_release" "dex" {
   name        = "dex"
   namespace   = local.ops_ns
-  repository  = "https://charts.dexidp.io"
+  repository  = "oci://ghcr.io/dexidp/helm-charts"
   chart       = "dex"
   version     = "0.26.0"
   max_history = 5

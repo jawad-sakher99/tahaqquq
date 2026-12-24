@@ -8,7 +8,7 @@ locals {
 resource "helm_release" "prometheus" {
   name        = "prometheus"
   namespace   = kubernetes_namespace_v1.this["ops"].metadata[0].name
-  repository  = "https://prometheus-community.github.io/helm-charts"
+  repository  = "oci://ghcr.io/prometheus-community/charts"
   chart       = "prometheus"
   version     = "31.3.1"
   max_history = 5
@@ -107,7 +107,7 @@ resource "helm_release" "grafana" {
   name      = "grafana"
   namespace = kubernetes_namespace_v1.this["ops"].metadata[0].name
   # The chart moved here from grafana.github.io, where it is no longer updated.
-  repository  = "https://grafana-community.github.io/helm-charts"
+  repository  = "oci://ghcr.io/grafana-community/helm-charts"
   chart       = "grafana"
   version     = "15.5.4"
   max_history = 5
