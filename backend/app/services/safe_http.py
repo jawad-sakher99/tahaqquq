@@ -167,5 +167,6 @@ def post(url: str, body: bytes, headers: dict[str, str]) -> int:
     except httpcore.TimeoutException as error:
         raise DeliveryError("timeout") from error
     except (httpcore.NetworkError, httpcore.ProtocolError) as error:
-        tls = isinstance(error.__cause__, ssl.SSLError)
+        # httpcore's pool raises its errors `from None`, which empties __cause__ and leaves __context__.
+        tls = isinstance(error.__context__, ssl.SSLError)
         raise DeliveryError("tls_failed" if tls else "connection_failed") from error

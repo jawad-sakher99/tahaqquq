@@ -12,15 +12,15 @@ def format_money(value: Decimal) -> str:
     return f"{value:.3f}"
 
 
-def _reject_floats(value: object) -> object:
-    if isinstance(value, float | bool):
+def _reject_numbers(value: object) -> object:
+    if isinstance(value, int | float):  # a bool is an int
         raise ValueError("send the amount as a string")
     return value
 
 
 Money = Annotated[
     Decimal,
-    BeforeValidator(_reject_floats),
+    BeforeValidator(_reject_numbers),
     Field(max_digits=12, decimal_places=3, allow_inf_nan=False),
     PlainSerializer(format_money, return_type=str, when_used="json"),
     WithJsonSchema({"type": "string", "examples": ["12.500"]}),

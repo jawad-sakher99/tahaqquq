@@ -104,6 +104,7 @@
     "missing_amount": "There is no amount.",
     "zero_amount": "The amount is zero.",
     "both_amounts": "There is both money in and money out in the same row.",
+    "direction_unclear": "The row is marked as money out, but its amount has no minus sign.",
     "text_too_long": "A text in this row is too long.",
     "unknown": "This row could not be read."
   },

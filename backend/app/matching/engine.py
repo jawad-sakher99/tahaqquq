@@ -16,7 +16,7 @@ from app.core.money import format_money
 from app.matching.names import Token, compare, name_tokens, token_keys
 from app.matching.reference import find_bare_codes, find_codes, find_near_codes, has_unread_code, neighbours
 
-ENGINE_VERSION = "1"
+ENGINE_VERSION = "2"
 
 MAX_CANDIDATES = 5
 SIMILAR_NAME = 60
@@ -221,7 +221,8 @@ def _by_code(
         candidate(request, _share(transaction, request), 60, *_amount_reasons(transaction, request))
         for request in note.found
     ]
-    return _several(transaction, unclear + _typo_candidates(transaction, note, certain))
+    candidates = unclear + _typo_candidates(transaction, note, certain)
+    return _several(transaction, candidates, len(candidates))
 
 
 def _by_hints(
@@ -237,18 +238,21 @@ def _by_hints(
         for score, request in names.find(transaction.sender_name, transaction.amount)
         if (transaction.id, request.id) not in config.rejected_pairs
     ]
-    candidates = [_name_candidate(transaction, request, score) for score, request in similar]
     if typos:
         shown = {candidate.request_id for candidate in typos}
-        return _several(transaction, typos + [c for c in candidates if c.request_id not in shown])
-    if not similar:
+        similar = [(score, request) for score, request in similar if request.id not in shown]
+    elif not similar:
         return _unmatched(transaction)
+    # One price and one common name can fit hundreds of people, and only the first few are shown.
+    candidates = [_name_candidate(transaction, r, score) for score, r in similar[:MAX_CANDIDATES]]
+    if typos:
+        return _several(transaction, typos + candidates, len(typos) + len(similar))
 
     best, winner = similar[0]
     second = similar[1][0] if len(similar) > 1 else 0
     if best >= WINNER_NAME and best - second >= WINNER_MARGIN and _inside_dates(transaction, winner):
         return Decision(transaction.id, "M5", "review", candidates[:1])
-    return _several(transaction, candidates)
+    return _several(transaction, candidates, len(similar))
 
 
 def _typo_candidates(transaction: Transaction, note: _Note, certain: set[UUID]) -> list[Candidate]:
@@ -280,10 +284,11 @@ def _name_candidate(transaction: Transaction, request: Request, similarity: int)
     return Candidate(request.id, request.due, similarity * 3 // 4, reasons)
 
 
-def _several(transaction: Transaction, candidates: list[Candidate]) -> Decision:
+def _several(transaction: Transaction, candidates: list[Candidate], count: int) -> Decision:
+    """`count` is how many fit, which can be more than the candidates that are passed on."""
     shown = candidates[:MAX_CANDIDATES]
-    if len(candidates) > 1:
-        several: Reason = {"code": "several_candidates", "count": str(len(candidates))}
+    if count > 1:
+        several: Reason = {"code": "several_candidates", "count": str(count)}
         shown = [replace(candidate, reasons=[*candidate.reasons, several]) for candidate in shown]
     return Decision(transaction.id, "M6", "review", shown)
 
@@ -318,30 +323,42 @@ def _inside_dates(transaction: Transaction, request: Request) -> bool:
 
 
 class _NameIndex:
-    """Finds open requests with one exact amount and a similar name without comparing every pair."""
+    """Finds open requests with one exact amount and a similar name. Each different name is compared once."""
 
     def __init__(self, requests: list[Request]) -> None:
-        self._requests = requests
-        self._names = [name_tokens(request.payer_name) for request in requests]
+        people: defaultdict[tuple[Decimal, tuple[Token, ...]], list[Request]] = defaultdict(list)
+        for request in requests:
+            people[request.due, name_tokens(request.payer_name)].append(request)
+        self._people = list(people.values())
+        self._names = [tokens for _, tokens in people]
         self._by_key: defaultdict[tuple[Decimal, str], list[int]] = defaultdict(list)
         self._hits: dict[tuple[Decimal, Token], list[int]] = {}
-        for index, (request, tokens) in enumerate(zip(requests, self._names, strict=True)):
+        self._found: dict[tuple[Decimal, tuple[Token, ...]], list[tuple[int, Request]]] = {}
+        for index, (amount, tokens) in enumerate(people):
             for key in dict.fromkeys(key for token in tokens for key in token_keys(token)):
-                self._by_key[request.due, key].append(index)
+                self._by_key[amount, key].append(index)
 
     def find(self, name: str, amount: Decimal) -> list[tuple[int, Request]]:
         """Requests with a similar name, best first."""
         tokens = name_tokens(name)
+        found = self._found.get((amount, tokens))
+        if found is None:
+            found = self._found[amount, tokens] = self._search(tokens, amount)
+        return found
+
+    def _search(self, tokens: tuple[Token, ...], amount: Decimal) -> list[tuple[int, Request]]:
         words: Counter[int] = Counter()
         for token in tokens:
             words.update(self._requests_with(amount, token))
         # One shared word cannot reach SIMILAR_NAME unless one of the names is a single word.
         scored = [
-            (compare(tokens, self._names[index]), self._requests[index])
+            (compare(tokens, self._names[index]), self._people[index])
             for index, count in words.items()
             if count >= min(2, len(tokens), len(self._names[index]))
         ]
-        similar = [(score, request) for score, request in scored if score >= SIMILAR_NAME]
+        similar = [
+            (score, request) for score, people in scored if score >= SIMILAR_NAME for request in people
+        ]
         return sorted(similar, key=lambda item: (-item[0], item[1].id))
 
     def _requests_with(self, amount: Decimal, token: Token) -> list[int]:

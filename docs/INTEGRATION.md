@@ -66,6 +66,7 @@ Send the payer to `page_url`. The link is private: whoever has it can open the p
 same key and the same body: you get the first answer, and no second request is created. The same key with a different body gives
 422 `idempotency_key_reused`. In a repeated answer `page_url` is `null`, because Tahaqquq
 does not store private links. If you never received the first answer, make a new link for this payer in the app. A failed call does not use up its key.
+A key is remembered for 30 days. After that it counts as new and creates another request.
 
 ## Read a payment request
 
@@ -88,7 +89,8 @@ Use `code` in your program. `message` is for people and can change.
 | 401 | `invalid_api_key` | Check the key. It may have been revoked |
 | 403 | `scope_missing` | Create a key with the scope you need |
 | 404 | `not_found` | The id is wrong or belongs to another organisation |
-| 422 | `invalid_input` | See `details` |
+| 404 | `price_option_unknown` | The price option is not part of this collection |
+| 400, 422 | `invalid_input` | See `details` |
 | 422 | `idempotency_key_reused` | Use a new key for a new request |
 | 429 | `rate_limited` | Wait for the number of seconds in `Retry-After` |
 
@@ -121,7 +123,7 @@ Names and contact details are never sent. The other event type is `test`, from t
 **Answer with a status from 200 to 299 within 10 seconds**, and do slow work afterwards. Redirects are not followed.
 Anything else counts as a failure. Tahaqquq then tries again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours and
 16 hours, and after that marks the update as not delivered. If your address stops answering, other updates to it can skip an attempt.
-You can see every update on the Integrations page and send it again.
+You can see every update of the last 90 days on the Integrations page and send it again.
 
 Updates can arrive in a different order. Keep the one with the newest `created_at`, or read the payment request again.
 

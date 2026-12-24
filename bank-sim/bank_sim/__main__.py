@@ -5,6 +5,7 @@ from pathlib import Path
 
 import uvicorn
 
+from bank_sim.benchmark import as_markdown, run
 from bank_sim.files import answers_json, payers_csv, read_payers, statement_name
 from bank_sim.generate import FIRST_DAY, generate
 from bank_sim.layouts import LAYOUTS
@@ -24,11 +25,19 @@ def main() -> None:
     )
     serve = commands.add_parser("serve", help="offer the same files on a local page")
     serve.add_argument("--port", type=int, default=28100)
+    benchmark = commands.add_parser("benchmark", help="compare the matching engine with the answer key")
+    benchmark.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
+    benchmark.add_argument("--count", type=int, default=10_000, help="transactions for each seed")
     args = parser.parse_args()
 
     if args.command == "serve":
         uvicorn.run("bank_sim.server:app", host="127.0.0.1", port=args.port)
         return
+
+    if args.command == "benchmark":
+        report = run(args.seeds, args.count)
+        sys.stdout.write(as_markdown(report))
+        sys.exit(not report.passed)
 
     try:
         payers = read_payers(args.payers) if args.payers else []

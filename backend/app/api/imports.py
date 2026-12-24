@@ -153,11 +153,13 @@ async def _read_file(request: Request) -> bytes:
         form = await _MemoryParser(request.headers, _limited(request), max_files=1, max_fields=0).parse()
     except MultiPartException:
         raise invalid from None
-    file = form.get("file")
-    if not isinstance(file, UploadFile):
-        raise invalid
-    content = await file.read()
-    await form.close()
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise invalid
+        content = await file.read()
+    finally:
+        await form.close()
     if len(content) > MAX_FILE_BYTES:
         raise _too_large()
     return content

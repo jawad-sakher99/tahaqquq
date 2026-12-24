@@ -128,9 +128,7 @@ def sample_statements(session: Session) -> dict[str, str]:
             select(PaymentRequest.payer_name, PaymentRequest.reference).where(
                 PaymentRequest.organisation_id == ORGANISATION_ID
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     today = created_at.astimezone(AMMAN).date()
     return {"english": _english(codes, today), "arabic": _arabic(codes, today)}

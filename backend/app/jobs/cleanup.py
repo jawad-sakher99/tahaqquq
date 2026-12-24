@@ -6,7 +6,7 @@ from datetime import timedelta
 from sqlalchemy import delete, func, select
 
 from app.core.db import get_sessionmaker
-from app.models import EmailToken, Job, RateLimit
+from app.models import EmailToken, IdempotencyKey, Job, RateLimit, WebhookDelivery
 from app.services.demo import schedule_reset
 
 logger = logging.getLogger(__name__)
@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 KEEP_DONE_JOBS = timedelta(days=7)
 # Longer than any rate limit window.
 KEEP_RATE_LIMITS = timedelta(days=2)
+# Both are promised in docs/INTEGRATION.md.
+KEEP_DELIVERIES = timedelta(days=90)
+KEEP_IDEMPOTENCY_KEYS = timedelta(days=30)
 
 
 def clean_up() -> None:
@@ -27,5 +30,16 @@ def clean_up() -> None:
         )
         session.execute(delete(RateLimit).where(RateLimit.window_start < func.now() - KEEP_RATE_LIMITS))
         session.execute(delete(EmailToken).where(EmailToken.expires_at < func.now()))
+        session.execute(
+            delete(WebhookDelivery).where(
+                WebhookDelivery.created_at < func.now() - KEEP_DELIVERIES,
+                # An old one that somebody just sent again still has an attempt ahead.
+                func.coalesce(WebhookDelivery.next_attempt_at, WebhookDelivery.created_at)
+                < func.now() - KEEP_DELIVERIES,
+            )
+        )
+        session.execute(
+            delete(IdempotencyKey).where(IdempotencyKey.created_at < func.now() - KEEP_IDEMPOTENCY_KEYS)
+        )
         schedule_reset(session)
     logger.info("clean-up done")
