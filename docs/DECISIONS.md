@@ -30,6 +30,8 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | The demo imports only its own sample statements, compared byte for byte | A visitor could otherwise upload a real bank statement | Accepting any file |
 | 2026-12-24 | A repeated amount, or a code that also appears on money going out, goes to a person | One bank row imported with other columns could confirm a second instalment. The cost is one click for the second of two equal instalments | Relying on the preview warning |
 | 2026-12-24 | Error logs hold the type and the place of an error, never its message | A PostgreSQL message quotes the values, which can be names and phones | Hiding only the SQL parameters |
+| 2026-12-24 | Engine version 2: a name whose spelling is unclear keeps both readings | العمري and "Al-Omari" were read as different people. A name is only ever a hint for review | A list of exceptions for names such as Elias and Alawneh |
+| 2026-12-24 | The simulator uses only payers with the status `unpaid` from an app export | Its answer key needs the whole amount to be due | Reading what is still owed from partly paid rows |
 | 2026-12-24 | A price option that is not in the collection answers 404 with its own code `price_option_unknown` | Another organisation's record is always 404, and the web app can still say what to do | 422, or the general `not_found` |
 | 2026-12-24 | Unexpected errors are answered inside all other middleware | The 500 then has the request id, the security headers and `no-store`, and its log line has the same id | Only the framework's handler, which runs outside |
 | 2026-12-24 | A body that cannot be read at all answers 400 `invalid_input` | The web app has a sentence for it | A new code |
