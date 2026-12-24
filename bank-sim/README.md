@@ -4,7 +4,8 @@ Development only. It writes synthetic bank statements together with the correct 
 the matching rules can be checked. No name, payment or bank in it is real.
 
 It uses the backend's virtualenv and takes only the code alphabet and check character from the app
-(`app.matching.reference`). It never uses the matching engine: each answer comes from how the row was made.
+(`app.matching.reference`). The answers never come from the matching engine: each one comes from how the row was made.
+Only the `benchmark` command runs the engine, to compare it with those answers.
 
 ## Commands
 
@@ -13,9 +14,11 @@ Run them from `bank-sim/` with the Python of `backend/.venv`:
 ```
 python -m bank_sim statement --seed 1 --count 200 --layout 2 --out DIR
 python -m bank_sim serve --port 28100
+python -m bank_sim benchmark --seeds 1 2 3 4 5 --count 10000
 ```
 
 `statement` writes three files. `serve` offers the same three on http://127.0.0.1:28100.
+`benchmark` prints a table and fails if a gate is missed. The results are in `docs/BENCHMARK.md`.
 
 | File | Content |
 |---|---|
