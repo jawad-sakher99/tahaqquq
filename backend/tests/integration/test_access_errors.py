@@ -128,9 +128,11 @@ def test_a_database_error_leaves_no_personal_data_in_the_log(
     owner = world.callers["owner"]
     cookies = "; ".join(f"{name}={value}" for name, value in owner._cookies.items())
     url = f"{server}/api/organisations/{world.organisation.id}/collections/{world.text('collection_id')}"
-    with httpx.Client(headers={"cookie": cookies, "x-csrf-token": "csrf"}) as http:
-        one = http.post(f"{url}/payment-requests", json=PAYER)
-        many = http.post(f"{url}/payment-requests/import", files={"file": ("p.csv", PAYER_FILE)})
+    # A connection for each call: the server closes it after a crash.
+    headers = {"cookie": cookies, "x-csrf-token": "csrf"}
+    one = httpx.post(f"{url}/payment-requests", json=PAYER, headers=headers)
+    file = {"file": ("p.csv", PAYER_FILE)}
+    many = httpx.post(f"{url}/payment-requests/import", files=file, headers=headers)
     failures = [entry for entry in log() if "exception" in entry]
     assert (one.status_code, many.status_code, len(failures)) == (500, 500, 2)
     for entry in failures:
