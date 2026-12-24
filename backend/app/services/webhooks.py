@@ -26,7 +26,7 @@ from app.jobs.queue import enqueue, handler
 from app.models import WebhookDelivery, WebhookEndpoint
 from app.services import audit, rate_limit, safe_http
 from app.services.encryption import decrypt, encrypt
-from app.services.organisations import lock_for
+from app.services.organisations import hold_permission, lock_for
 from app.services.request_summary import summaries
 
 logger = logging.getLogger(__name__)
@@ -210,8 +210,12 @@ def emit_payment_changed(
             _add_delivery(session, endpoint, PAYMENT_UPDATED, data)
 
 
-def send_test(session: Session, organisation_id: uuid.UUID, endpoint_id: uuid.UUID) -> WebhookDelivery:
+def send_test(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, endpoint_id: uuid.UUID
+) -> WebhookDelivery:
+    # First, because it commits and would let go of the locks.
     _limit_manual_sends(session, organisation_id)
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     endpoint = get_endpoint(session, organisation_id, endpoint_id)
     _check_enabled(endpoint)
     delivery = _add_delivery(session, endpoint, TEST, {"message": "Tahaqquq can reach this address."})
@@ -219,10 +223,13 @@ def send_test(session: Session, organisation_id: uuid.UUID, endpoint_id: uuid.UU
     return delivery
 
 
-def resend(session: Session, organisation_id: uuid.UUID, delivery_id: uuid.UUID) -> WebhookDelivery:
+def resend(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID, delivery_id: uuid.UUID
+) -> WebhookDelivery:
     """Sends the same event, with the same id, now. The endpoint must ignore an id it has already handled."""
-    # First, because it commits and would let go of the row lock.
+    # First, because it commits and would let go of the locks.
     _limit_manual_sends(session, organisation_id)
+    hold_permission(session, organisation_id, actor_id, Permission.MANAGE_INTEGRATIONS)
     delivery = session.scalar(
         select(WebhookDelivery)
         .where(WebhookDelivery.id == delivery_id, WebhookDelivery.organisation_id == organisation_id)

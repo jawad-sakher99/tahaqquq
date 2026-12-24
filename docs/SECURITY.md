@@ -1,7 +1,7 @@
 # Security
 
-Written 2026-12-24 from reading the code. **Nothing here is tested yet.** "Built, not tested" means that the code is there and
-that no test proves it. Python paths start in `backend/app/`.
+Written 2026-12-24 from reading the code, then checked with tests. The requirements name the test that proves each point, or say
+that there is none. Python paths start in `backend/app/`, tests in `backend/tests/unit/` and `backend/tests/integration/`.
 
 ## Threat model
 
@@ -47,7 +47,7 @@ Tahaqquq holds no money and no bank sign-in, so there is none to steal.
 | Stolen session | Short access token, rotating refresh token, sessions that can be revoked at once |
 | Guessing passwords, links or keys | Rate limits, 256 random bits in links and keys |
 | Webhooks into our network (SSRF) | `services/safe_http.py` checks the address that it really connects to |
-| Hostile spreadsheet | Limits on size, cells and unzipped bytes in `importing/files.py` |
+| Hostile spreadsheet | Limits on size, rows (blank ones too), cells and unzipped bytes in `importing/files.py` |
 | Formula in an export | `core/csv_export.py` `safe_cell`, text cells in `services/excel_export.py` |
 | Personal data in logs | Ids only, no error messages, route templates in place of addresses |
 | Changed audit log | A database trigger refuses changes, and a hash chain shows them |
@@ -56,27 +56,31 @@ Tahaqquq holds no money and no bank sign-in, so there is none to steal.
 
 These are the points of section 6 of the plan.
 
-| Requirement | Evidence | Status |
+| Requirement | Evidence | Proven by |
 |---|---|---|
-| Argon2id passwords | `services/passwords.py` `hash_password`, `verify_password`. An unknown email costs the same work | Built, not tested |
-| Short access token, rotating refresh token | `core/security.py` `create_access_token` (10 minutes), `services/auth.py` `refresh`, 30 days at most | Built, not tested |
-| `HttpOnly`, `Secure`, `SameSite` cookies | `api/auth.py` `_set_cookie`. Only the CSRF cookie can be read by scripts. `COOKIE_SECURE` can turn `Secure` off | Built, not tested |
-| Reusing an old refresh token revokes its family | `services/auth.py` `refresh`. Within 10 seconds it is treated as a second tab and gets an access token only | Built, not tested |
-| CSRF protection on every change | `api/deps.py` `check_csrf`, called by `get_current_user`. Sign-in routes accept JSON only. `api/live.py` checks the origin of WebSockets | Built, not tested |
-| Rate limits | `services/rate_limit.py` `hit`, used in `api/auth.py`, `api/imports.py`, `api/payment_requests.py`, `services/public_payments.py`, `services/api_keys.py`, `services/webhooks.py`, `services/invitations.py` | Built, not tested |
-| Page tokens of at least 128 bits, stored as a hash | `core/security.py` `new_token` (256 bits), `hash_token` | Built, not tested |
-| `noindex`, `no-referrer` | `api/public_payments.py` `PrivatePageRoute`, `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` | Built, not tested |
-| Wrong and deleted page tokens get the same answer | `services/public_payments.py` `view_payment` | Built, not tested |
-| Another organisation's record is always 404 | `api/deps.py` `require`, `core/errors.py` `not_found` | Built, not tested. **The automated test of every tenant endpoint does not exist yet** |
-| Webhooks signed over time and body | `services/webhooks.py` `sign` (HMAC-SHA256). The receiver's side is in [INTEGRATION.md](INTEGRATION.md) | Built, not tested |
-| Webhooks to public HTTPS only, checked on connect, no redirects | `services/safe_http.py` `parse_url`, `is_public`, `resolve`, `_CheckedBackend`, `post`. `WEBHOOK_ALLOW_PRIVATE` is refused in production | Built, not tested |
-| API keys shown once, hashed, limited by scope | `services/api_keys.py` `create`, `authenticate`, `api/v1.py` `require_scope` | Built, not tested |
-| `Idempotency-Key` for creating payment requests | `services/idempotency.py` `claim`, `services/integration.py` `create_payment_request` | Built, not tested |
-| Exports neutralise formulas | `core/csv_export.py` `safe_cell`, `services/excel_export.py` `_Sheet`, `frontend/src/features/payers/csv.ts` | Built, not tested |
-| Security headers and CSP | `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` `SecurityHeadersMiddleware`, `core/api_defaults.py` (no caching) | Built, not tested |
-| Containers without root, read-only filesystem | `compose.prod.yaml`, `infra/helm/tahaqquq/templates/_helpers.tpl` | Built, not tested. Development containers run as root. A host that runs `single.Dockerfile` decides about the filesystem |
-| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data` | Built, not tested |
-| The audit log keeps ids, not names | `services/audit.py` `record`. No caller passes a name, contact detail, note or address | Built, not tested |
+| Argon2id passwords | `services/passwords.py` `hash_password`, `verify_password`. An unknown email costs the same work | `test_access_authentication.py`: `test_an_unknown_user_costs_the_same_hashing_as_a_wrong_password`, `test_sign_in_does_not_say_that_the_email_exists` |
+| Short access token, rotating refresh token | `core/security.py` `create_access_token` (10 minutes), `services/auth.py` `refresh`, 30 days at most | `test_access_authentication.py`: `test_refreshing_replaces_the_token_and_keeps_the_end_of_the_session`, `test_only_an_unexpired_access_token_of_ours_signs_in`, `test_a_session_ends_after_its_time` |
+| `HttpOnly`, `Secure`, `SameSite` cookies | `api/auth.py` `_set_cookie`. Only the CSRF cookie can be read by scripts. `COOKIE_SECURE` can turn `Secure` off | `test_access_authentication.py`: `test_the_cookies_are_set_safely`. No test for `COOKIE_SECURE=false` |
+| Reusing an old refresh token revokes its family | `services/auth.py` `refresh`. Within 10 seconds it is treated as a second tab and gets an access token only | `test_access_authentication.py`: `test_an_old_refresh_token_ends_the_whole_session`, `test_a_second_tab_gets_an_access_token_but_no_refresh_token`, `test_tabs_that_refresh_at_once_make_one_new_token` |
+| CSRF protection on every change | `api/deps.py` `check_csrf`, called by `get_current_user`. Sign-in routes accept JSON only. `api/live.py` checks the origin of WebSockets | `test_access_permissions.py`: `test_a_change_without_the_csrf_header_is_refused` on every changing tenant route, `test_live_updates_are_for_members_on_our_own_site_only`. `test_access_authentication.py`: `test_what_another_site_can_send_without_asking_is_refused` |
+| Rate limits | `services/rate_limit.py` `hit`, used in `api/auth.py`, `api/imports.py`, `api/payment_requests.py`, `services/public_payments.py`, `services/api_keys.py`, `services/webhooks.py`, `services/invitations.py` | `test_access_authentication.py` (sign-in, emails, links, invented `X-Forwarded-For`), `test_access_organisations.py` (invitations), `test_api_keys_v1.py`, `test_imports_statements.py`, `test_payers_requests.py`, `test_webhooks_delivery.py`. Payer page: only its answer when limited |
+| Page tokens of at least 128 bits, stored as a hash | `core/security.py` `new_token` (256 bits), `hash_token` | No test for the length, which is one line of code. `test_payers_page.py`: the stored hash does not open the page (`test_wrong_replaced_and_deleted_links_get_the_same_answer`) |
+| `noindex`, `no-referrer` | `api/public_payments.py` `PrivatePageRoute`, `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` | `test_payers_page.py`: `test_every_answer_stays_out_of_search_engines_caches_and_referrers`. `test_static_site.py`: `test_private_links_are_not_indexed_and_do_not_reach_the_metrics`. No automated test for nginx |
+| Wrong and deleted page tokens get the same answer | `services/public_payments.py` `view_payment` | `test_payers_page.py`: `test_wrong_replaced_and_deleted_links_get_the_same_answer` |
+| Another organisation's record is always 404 | `api/deps.py` `require`, `core/errors.py` `not_found` | `test_access_permissions.py` tries every tenant route with outsiders, foreign ids in the address, and foreign ids in bodies and queries. `test_every_route_of_the_app_is_known_here` fails when a route is added without a decision |
+| Webhooks signed over time and body | `services/webhooks.py` `sign` (HMAC-SHA256). The receiver's side is in [INTEGRATION.md](INTEGRATION.md) | `test_webhooks_signature.py`: the receiver of the documentation accepts our signature and refuses changes. `test_webhooks_delivery.py`: `test_every_attempt_is_signed_with_the_time_it_is_sent` |
+| Webhooks to public HTTPS only, checked on connect, no redirects | `services/safe_http.py` `parse_url`, `is_public`, `resolve`, `_CheckedBackend`, `post`. `WEBHOOK_ALLOW_PRIVATE` is refused in production | `test_webhooks_safe_http.py`: `test_a_name_that_became_internal_after_the_check_is_refused`, `test_the_socket_opens_to_the_address_that_was_checked`, `test_a_redirect_is_an_answer_and_is_not_followed`. `test_access_core.py`: `test_production_refuses_webhooks_to_private_addresses` |
+| API keys shown once, hashed, limited by scope | `services/api_keys.py` `create`, `authenticate`, `api/v1.py` `require_scope` | `test_api_keys_v1.py`: `test_the_key_is_shown_once_and_only_its_hash_is_stored`, `test_each_scope_allows_only_its_own_call`, `test_a_revoked_key_stops_at_once_and_only_that_key` |
+| `Idempotency-Key` for creating payment requests | `services/idempotency.py` `claim`, `services/integration.py` `create_payment_request` | `test_api_keys_v1.py`: `test_simultaneous_repeats_create_one_request`, `test_a_used_key_with_another_body_is_refused` |
+| Exports neutralise formulas | `core/csv_export.py` `safe_cell`, `services/excel_export.py` `_Sheet`, `frontend/src/features/payers/csv.ts` | `test_money_reports.py` for Excel: `test_the_excel_files_hold_the_same_numbers`. No test for `csv.ts` |
+| Security headers and CSP | `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` `SecurityHeadersMiddleware`, `core/api_defaults.py` (no caching) | `test_static_site.py`: `test_every_answer_has_the_security_headers`. `test_access_errors.py`: `test_a_crash_has_the_security_headers_of_single_service_hosting`, `test_no_answer_may_be_cached`. No automated test for nginx |
+| Containers without root, read-only filesystem | `compose.prod.yaml`, `infra/helm/tahaqquq/templates/_helpers.tpl` | No automated test. Development containers run as root. A host that runs `single.Dockerfile` decides about the filesystem |
+| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data` | `test_money_privacy.py`: `test_nothing_personal_is_left_in_any_table`, `test_a_confirmation_at_the_same_moment_leaves_no_name_behind` |
+| The audit log keeps ids, not names | `services/audit.py` `record`. No caller passes a name, contact detail, note or address | `test_access_audit.py`: `test_a_change_and_its_event_are_one_transaction` looks at the event of every recorded tenant route, `test_changes_outside_the_organisations_address_are_recorded` |
+| Each role does only what the plan allows | `core/permissions.py`, `api/deps.py` `require`. Services check again under a lock: `services/organisations.py` `hold_permission`, `lock_for` | `test_access_permissions.py`: `test_a_permitted_role_gets_through`, `test_everyone_else_is_refused_and_changes_nothing`. `test_access_organisations.py`: `test_a_change_that_waited_for_a_role_change_is_refused` |
+| A changed audit log is noticed | `services/audit.py` `verify_chain` | `test_access_audit.py`: changed, deleted, swapped and moved rows. What it cannot see is under Known limits |
+| No personal data in logs | `core/logging.py` `JsonFormatter`, `core/errors.py` `CrashMiddleware` | `test_access_errors.py`: `test_a_database_error_leaves_no_personal_data_in_the_log`, `test_no_route_writes_personal_data_or_a_secret_to_the_log` |
+| Production refuses the example key | `core/config.py` `Settings` | `test_access_core.py`: `test_production_refuses_the_key_that_everybody_can_read` |
 
 ## Known limits
 
@@ -94,6 +98,7 @@ These are the points of section 6 of the plan.
 - An API key keeps working after the owner who made it is removed. Revoke the keys that this person knew.
 - The CSRF token is not tied to the session. Someone who controls another subdomain of the same site could set the cookie.
 - Failed sign-ins are limited but not written to the audit log.
+- Every member, also a viewer, sees the email addresses of the other members. Only payers' contacts are masked.
 - Rate limits count fixed periods, so twice the limit can pass around the change of a period.
 - `TRUSTED_PROXY_COUNT` must match the real number of proxies. Too low, and all visitors share one limit. Too high, and visitors can invent addresses.
 
@@ -105,7 +110,9 @@ These are the points of section 6 of the plan.
 **Operations**
 
 - The app connects as the owner of its tables. Whoever takes over the app or the database can remove the triggers and write a new audit chain.
-  The chain only proves something if its last hash is also kept elsewhere.
+  The chain only proves something if its last hash is also kept elsewhere: events cut off the end leave a chain that looks whole.
+- The database refuses to change or delete an audit event, but the table's owner can still empty it with `TRUNCATE`. The check then
+  reports a broken log.
 - Webhooks run after all other jobs, but organisations still wait for each other's slow receivers.
 - Audit checks, exports and open WebSockets have no limit per user.
 - Base images are chosen by tag, not by digest.
@@ -118,7 +125,7 @@ These are the points of section 6 of the plan.
 | ZAP baseline scan | **Not run yet** |
 | Trivy scan of the images | **Not run yet** |
 | Python and npm dependency audit | **Not run yet** |
-| Tests for tenants, permissions and concurrency | **Not written yet** |
+| Tests for tenants, permissions and concurrency | Written 2026-12-24: `test_access_*.py`, `test_money_*.py`, `test_jobs_queue.py` |
 
 ### ZAP baseline scan
 

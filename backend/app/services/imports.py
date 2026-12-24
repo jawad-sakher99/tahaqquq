@@ -462,11 +462,12 @@ def _insert(session: Session, statement: StatementImport, rows: list[StatementRo
             }
             for row in rows[begin : begin + _INSERT_ROWS]
         ]
+        # The rows are parameters and not part of the statement, which is then compiled only once.
         new = session.scalars(
             insert(Transaction)
-            .values(values)
             .on_conflict_do_nothing(index_elements=[Transaction.organisation_id, Transaction.fingerprint])
-            .returning(Transaction.id)
+            .returning(Transaction.id),
+            values,
         )
         imported += len(new.all())
     return imported

@@ -89,7 +89,8 @@ Use `code` in your program. `message` is for people and can change.
 | 401 | `invalid_api_key` | Check the key. It may have been revoked |
 | 403 | `scope_missing` | Create a key with the scope you need |
 | 404 | `not_found` | The id is wrong or belongs to another organisation |
-| 422 | `invalid_input` | See `details` |
+| 404 | `price_option_unknown` | The price option is not part of this collection |
+| 400, 422 | `invalid_input` | See `details` |
 | 422 | `idempotency_key_reused` | Use a new key for a new request |
 | 429 | `rate_limited` | Wait for the number of seconds in `Retry-After` |
 
