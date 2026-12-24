@@ -76,9 +76,9 @@ test("the page follows what others do, without a reload", async ({ owner: { page
   const { club, adam } = await busyClub(api);
   await page.goto(club.path("dashboard"));
   await expect(page.getByText(/^30\.000 JOD collected/).first()).toBeVisible();
-  const { items } = await api.get<{
-    items: { transaction: { id: string; sender_name: string } }[];
-  }>(club.url("/review?state=suggested"));
+  const { items } = await api.get<{ items: { transaction: { id: string; sender_name: string } }[] }>(
+    club.url("/review?state=suggested"),
+  );
   const transfer = items.find(({ transaction }) => transaction.sender_name === "ADAM SAMPLETON")?.transaction;
   await api.post(club.url(`/review/${transfer?.id}/confirm`), {
     allocations: [{ request_id: adam.id, amount: "25.000" }],

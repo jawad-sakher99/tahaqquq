@@ -16,10 +16,7 @@ const PHONE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
 
 async function checkBothSizes(page: Page, name: string, language: Language) {
-  for (const [size, viewport] of Object.entries({
-    phone: PHONE,
-    desktop: DESKTOP,
-  })) {
+  for (const [size, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP })) {
     await page.setViewportSize(viewport);
     await checkPage(page, `${name} (${size})`, language);
   }
@@ -34,18 +31,15 @@ for (const language of ["en", "ar"] as const) {
       test("every page of an organisation", async ({ owner }) => {
         const { page, api } = owner;
         const { club, lina } = await busyClub(api);
-        const { items } = await api.get<{
-          items: { transaction: { id: string } }[];
-        }>(club.url("/review?state=unmatched"));
+        const { items } = await api.get<{ items: { transaction: { id: string } }[] }>(
+          club.url("/review?state=unmatched"),
+        );
         await api.post(club.url(`/payment-requests/${lina.id}/refunds`), {
           id: randomUUID(),
           amount: "5.000",
           note: "sample",
         });
-        await api.post(club.url("/api-keys"), {
-          name: "Sample shop",
-          scopes: ["payment_requests:read"],
-        });
+        await api.post(club.url("/api-keys"), { name: "Sample shop", scopes: ["payment_requests:read"] });
         const pages = [
           "dashboard",
           "collections",
@@ -114,15 +108,11 @@ for (const language of ["en", "ar"] as const) {
         await expect(page.getByText(words(language, "imports:map.title"))).toBeVisible();
         await checkBothSizes(page, "the columns of a statement", language);
         await page
-          .getByRole("radio", {
-            name: new RegExp(words(language, "imports:dateFormats.DMY")),
-          })
+          .getByRole("radio", { name: new RegExp(words(language, "imports:dateFormats.DMY")) })
           .check();
         await press("imports:map.check");
         await expect(
-          page.getByRole("heading", {
-            name: words(language, "imports:preview.badTitle"),
-          }),
+          page.getByRole("heading", { name: words(language, "imports:preview.badTitle") }),
         ).toBeVisible();
         await checkBothSizes(page, "the preview of a statement", language);
 
@@ -185,11 +175,7 @@ test("a statement with only bad rows still fits a phone", async ({ owner }) => {
   await page.setViewportSize(PHONE);
   await page.goto(club.path("imports"));
   const buffer = statement(
-    Array.from({ length: 120 }, () => ({
-      date: "never",
-      note: "x".repeat(120),
-      amount: "?",
-    })),
+    Array.from({ length: 120 }, () => ({ date: "never", note: "x".repeat(120), amount: "?" })),
   );
   await page.locator("input[type=file]").setInputFiles({ name: "a.csv", mimeType: "text/csv", buffer });
   await page.getByRole("radio", { name: /Year, month, day/ }).check();

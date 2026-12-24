@@ -34,10 +34,7 @@ export function words(language: Language, name: string): string {
 
 /** Every key of every feature, to find one that is shown instead of its words. */
 const allKeys = new Set<string>();
-for (const file of readdirSync(LOCALES, {
-  recursive: true,
-  encoding: "utf8",
-})) {
+for (const file of readdirSync(LOCALES, { recursive: true, encoding: "utf8" })) {
   if (!/locales.en\.json$/.test(file)) continue;
   const collect = (tree: Words, prefix: string) => {
     for (const [key, value] of Object.entries(tree)) {
@@ -87,15 +84,10 @@ export class Api {
     const csrf = cookies.find(({ name }) => name === "tq_csrf")?.value;
     const response = await this.context.fetch(`/api${url}`, {
       method,
-      headers: {
-        "X-Forwarded-For": this.address,
-        ...(csrf && { "X-CSRF-Token": decodeURIComponent(csrf) }),
-      },
+      headers: { "X-Forwarded-For": this.address, ...(csrf && { "X-CSRF-Token": decodeURIComponent(csrf) }) },
       ...(body && { data: body }),
       ...(form && {
-        multipart: form as {
-          [name: string]: { name: string; mimeType: string; buffer: Buffer };
-        },
+        multipart: form as { [name: string]: { name: string; mimeType: string; buffer: Buffer } },
       }),
     });
     if (!response.ok()) throw new Error(`${method} ${url}: ${response.status()} ${await response.text()}`);
@@ -106,16 +98,9 @@ export class Api {
   post = <T>(url: string, body: object = {}) => this.send<T>("POST", url, body);
 
   async signUp(email: string) {
-    await this.post("/auth/sign-up", {
-      email,
-      password: PASSWORD,
-      language: "en",
-    });
+    await this.post("/auth/sign-up", { email, password: PASSWORD, language: "en" });
     const link = await mailedLink(email, "verify-email");
-    await this.post("/auth/verify-email", {
-      token: link.split("#")[1],
-      password: PASSWORD,
-    });
+    await this.post("/auth/verify-email", { token: link.split("#")[1], password: PASSWORD });
   }
 
   signIn = (email: string) => this.post("/auth/sign-in", { email, password: PASSWORD });
@@ -137,9 +122,7 @@ export interface Row {
 }
 
 export const daysAgo = (days: number) =>
-  new Date(Date.now() - days * 86_400_000).toLocaleDateString("sv-SE", {
-    timeZone: "Asia/Amman",
-  });
+  new Date(Date.now() - days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Amman" });
 
 export const statement = (rows: Row[]) =>
   Buffer.from(
@@ -151,9 +134,7 @@ export const statement = (rows: Row[]) =>
     ].join("\n"),
   );
 
-const csv = (buffer: Buffer) => ({
-  file: { name: "file.csv", mimeType: "text/csv", buffer },
-});
+const csv = (buffer: Buffer) => ({ file: { name: "file.csv", mimeType: "text/csv", buffer } });
 
 /** An organisation with an open collection, filled through the API. */
 export class Club {
@@ -194,10 +175,12 @@ export class Club {
 
   /** Imports the rows and waits until every one of them was confirmed or is in the review queue. */
   async transfers(rows: Row[], expected: { suggested?: number; unmatched?: number }) {
-    const upload = await this.api.send<{
-      import: { id: string };
-      suggested_mapping: object;
-    }>("POST", this.url("/imports"), undefined, csv(statement(rows)));
+    const upload = await this.api.send<{ import: { id: string }; suggested_mapping: object }>(
+      "POST",
+      this.url("/imports"),
+      undefined,
+      csv(statement(rows)),
+    );
     await this.api.post(this.url(`/imports/${upload.import.id}/start`), {
       mapping: upload.suggested_mapping,
       save_layout_as: null,
@@ -245,48 +228,18 @@ export async function busyClub(api: Api, name = "Sample robotics club") {
     throw new Error("payers missing");
   await club.transfers(
     [
-      {
-        date: daysAgo(7),
-        note: `Workshop ${lina.reference}`,
-        sender: "LINA TESTWELL",
-        amount: "15.000",
-      },
-      {
-        date: daysAgo(6),
-        note: `رسوم الورشة ${salma.reference}`,
-        sender: "سلمى تجريبي",
-        amount: "15.000",
-      },
-      {
-        date: daysAgo(5),
-        note: "Workshop fee",
-        sender: "ADAM SAMPLETON",
-        amount: "25.000",
-      },
-      {
-        date: daysAgo(4),
-        note: `رسوم الورشة ${karim.reference}`,
-        sender: "كريم نموذجي",
-        amount: "20.000",
-      },
+      { date: daysAgo(7), note: `Workshop ${lina.reference}`, sender: "LINA TESTWELL", amount: "15.000" },
+      { date: daysAgo(6), note: `رسوم الورشة ${salma.reference}`, sender: "سلمى تجريبي", amount: "15.000" },
+      { date: daysAgo(5), note: "Workshop fee", sender: "ADAM SAMPLETON", amount: "25.000" },
+      { date: daysAgo(4), note: `رسوم الورشة ${karim.reference}`, sender: "كريم نموذجي", amount: "20.000" },
       {
         date: daysAgo(3),
         note: `${maya.reference} ${rami.reference}`,
         sender: "MAYA PLACEHOLDER",
         amount: "30.000",
       },
-      {
-        date: daysAgo(2),
-        note: "Second-hand textbook",
-        sender: "Dana Imaginary",
-        amount: "7.500",
-      },
-      {
-        date: daysAgo(2),
-        note: "Printing",
-        sender: "Sample Print Shop",
-        amount: "-12.000",
-      },
+      { date: daysAgo(2), note: "Second-hand textbook", sender: "Dana Imaginary", amount: "7.500" },
+      { date: daysAgo(2), note: "Printing", sender: "Sample Print Shop", amount: "-12.000" },
     ],
     { suggested: 3, unmatched: 1 },
   );
@@ -327,9 +280,7 @@ export const test = base.extend<Fixtures>({
   // A new account for every test, because the app limits what one person may do in an hour.
   ownerEmail: async ({}, use) => {
     const email = newEmail("owner");
-    const http = await request.newContext({
-      baseURL: "http://localhost:28110",
-    });
+    const http = await request.newContext({ baseURL: "http://localhost:28110" });
     await new Api(http).signUp(email);
     await http.dispose();
     await use(email);
