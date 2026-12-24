@@ -2,6 +2,7 @@ import i18n, { type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import commonAr from "./locales/ar.json";
 import commonEn from "./locales/en.json";
+import { recall, remember } from "@/lib/storage";
 
 export type Language = "ar" | "en";
 
@@ -43,7 +44,7 @@ i18n.on("languageChanged", (language) => {
 
 /** Changes the language and remembers it. Only a real choice is saved, never the detected language. */
 export function chooseLanguage(language: Language) {
-  localStorage.setItem(STORAGE_KEY, language);
+  remember(STORAGE_KEY, language);
   void i18n.changeLanguage(language);
 }
 
@@ -53,7 +54,7 @@ void i18n
   .init({
     resources: { ar: { common: commonAr }, en: { common: commonEn } },
     partialBundledLanguages: true,
-    lng: initialLanguage(localStorage.getItem(STORAGE_KEY), location.pathname, navigator.language),
+    lng: initialLanguage(recall(STORAGE_KEY), location.pathname, navigator.language),
     // Both languages have every key, so an Arabic page never downloads the English words too.
     fallbackLng: false,
     ns: "common",
