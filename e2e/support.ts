@@ -325,8 +325,13 @@ export async function checkPage(page: Page, name: string, language: Language) {
   const keys = texts.filter((text) => allKeys.has(text) || text.includes("{{"));
   check(keys, `${name}: key names instead of words`).toEqual([]);
   check(wide, `${name}: pixels wider than the screen`).toBeLessThanOrEqual(0);
-  // Stamps and buttons fade in, and axe would measure the colour half way.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  // Stamps and buttons fade in, and axe would measure the colour half way. A redraw cancels an animation, which rejects
+  // its promise, and can start the next one.
+  await page.evaluate(async () => {
+    const running = () => document.getAnimations().filter(({ playState }) => playState === "running");
+    for (let moving = running(); moving.length > 0; moving = running())
+      await Promise.allSettled(moving.map((animation) => animation.finished));
+  });
   const { violations } = await new AxeBuilder({ page }).analyze();
   const serious = violations
     .filter(({ impact }) => impact === "serious" || impact === "critical")
