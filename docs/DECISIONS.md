@@ -30,3 +30,6 @@ Small choices, newest at the bottom. Large ones have their own file in `adr/`.
 | 2026-12-24 | The demo imports only its own sample statements, compared byte for byte | A visitor could otherwise upload a real bank statement | Accepting any file |
 | 2026-12-24 | A repeated amount, or a code that also appears on money going out, goes to a person | One bank row imported with other columns could confirm a second instalment. The cost is one click for the second of two equal instalments | Relying on the preview warning |
 | 2026-12-24 | Error logs hold the type and the place of an error, never its message | A PostgreSQL message quotes the values, which can be names and phones | Hiding only the SQL parameters |
+| 2026-12-24 | One guard around every change in the web app, kept closed for 350 ms after a success | A fast second click was sent before the button looked busy, and the second click of a pair landed on the opposite button | A fix in each button, an idempotency key on every route |
+| 2026-12-24 | The form of a refund makes the id of its refund | A double tap, a lost answer or a second try records one refund | Only blocking the button |
+| 2026-12-24 | The web app works without browser storage, but then forgets the language and the theme | A payer with blocked storage must still see the page with the code | Asking the payer to change a setting |
