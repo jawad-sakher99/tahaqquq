@@ -124,12 +124,19 @@ These are the points of section 6 of the plan.
 | Check | Result |
 |---|---|
 | Review by reading | Done 2026-12-24 for `backend/app`, nginx, the Dockerfiles and Compose. Helm, Terraform and the backup scripts were read more quickly |
-| ZAP baseline scan | **Not run yet** |
-| Trivy scan of the images | **Not run yet** |
-| Python and npm dependency audit | **Not run yet** |
-| Tests for tenants, permissions and concurrency | Written 2026-12-24: `test_access_*.py`, `test_money_*.py`, `test_jobs_queue.py` |
+| ZAP baseline scan | 2026-12-24: 60 rules passed, 0 failed, 2 informational notes (below) |
+| Trivy scan of the images | 2026-12-24: 0 high or critical findings that have a fix, and 0 secrets, in all four images |
+| Python and npm dependency audit | 2026-12-24: 0 known vulnerabilities. CI repeats it |
+| Secret scan of the whole history | 2026-12-24: 0 findings with gitleaks. CI repeats it |
+| Tests for tenants, permissions and concurrency | Pass since 2026-12-24, also in CI: `test_access_*.py`, `test_money_*.py`, `test_jobs_queue.py` |
 
 ### ZAP baseline scan
 
-**Not run yet.** It belongs to the test stage and runs against the local production Compose file only. Write here: the date, the
-version, the address, every warning, and what was done about it.
+2026-12-24, ZAP 2.17.1, against `compose.prod.yaml` on a local machine. ZAP opened 26 addresses without signing in, so it did not see the
+pages behind the sign-in. It sends no attacks. Both notes need no change:
+
+- **Suspicious comments:** the word "user" in a comment of the React library.
+- **Modern web application:** the site is a single-page app.
+
+In the same setup, checked by hand: all containers run without root, without capabilities and with a read-only file system. A WebSocket
+without a session is closed with 4401, and one from another site is refused with 403. The metrics are not reachable from outside.

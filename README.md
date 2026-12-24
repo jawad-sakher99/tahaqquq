@@ -2,7 +2,7 @@
 
 Confirms CliQ transfers by matching a bank statement against the payments an organiser expects.
 
-**Status:** in development. All features are built, and testing has not started. Do not use it for real payments yet.
+**Status:** all features are built and tested, with synthetic data only. It has not read a real bank's file yet, so check the first import by hand.
 
 ## The problem
 
@@ -60,6 +60,22 @@ without the other.
 | [An audit log in a hash chain](docs/adr/0004-audit-log.md) | Changes to the past show | Changes in one organisation wait for each other briefly |
 
 Smaller choices are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Measured results
+
+Measured on 2026-12-24 with invented data.
+
+| What | Result |
+|---|---|
+| Wrong automatic confirmations | 0 in 150,000 synthetic transactions ([benchmark](docs/BENCHMARK.md)) |
+| Certain payments confirmed without a person | 66,079 of 66,079 |
+| Import of a statement with 10,000 rows | 5.7 s, and 7.5 s until its 1,000 payments are confirmed |
+| The payer's page at 50 requests a second | 95% answered within 23 ms, no errors in 2,001 requests |
+| Upgrade on Kubernetes while requests arrive | 229 of 229 answered |
+| A broken release | Rolled back on its own, 1,333 of 1,333 requests answered meanwhile |
+| Automated tests | 1,967 for the server, 254 for the web app and 50 in a real browser |
+
+The speeds come from one laptop, with the load generator on the same machine. The k6 scripts are in [load](load).
 
 ## Run it locally
 
