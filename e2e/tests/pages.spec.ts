@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import {
   busyClub,
@@ -33,7 +34,11 @@ for (const language of ["en", "ar"] as const) {
         const { items } = await api.get<{ items: { transaction: { id: string } }[] }>(
           club.url("/review?state=unmatched"),
         );
-        await api.post(club.url(`/payment-requests/${lina.id}/refunds`), { amount: "5.000", note: "sample" });
+        await api.post(club.url(`/payment-requests/${lina.id}/refunds`), {
+          id: randomUUID(),
+          amount: "5.000",
+          note: "sample",
+        });
         await api.post(club.url("/api-keys"), { name: "Sample shop", scopes: ["payment_requests:read"] });
         const pages = [
           "dashboard",
