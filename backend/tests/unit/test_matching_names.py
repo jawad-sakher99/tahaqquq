@@ -22,6 +22,7 @@ from app.matching.names import similarity
         ("عمر العمري", "Omar Al-Omari"),
         ("هبة العبادي", "HEBA AL-ABBADI"),
         ("شادي غنيم", "Shadi Ghneim"),
+        ("معاذ منصور", "MOATH MANSOUR"),
         ("عبد الرحمن حداد", "ABDULRAHMAN HADDAD"),
         ("عبدالرحمن حداد", "Abd Al Rahman Haddad"),
         ("Mohammad Haddad", "MUHAMMED HADAD"),
