@@ -699,7 +699,7 @@ def test_the_list_is_paged_newest_first(statements: Statements, make: Factory) -
 def test_no_name_or_note_reaches_the_audit_log(statements: Statements, db: Session) -> None:
     statements.load(csv("01/10/2026,5.000,Secret Payer,private note,FT1"))
     db.rollback()
-    events = db.scalars(select(AuditEvent)).all()
+    events = db.scalars(select(AuditEvent).order_by(AuditEvent.position)).all()
     assert [event.action for event in events] == ["import.started", "import.finished"]
     text = json.dumps([[event.before, event.after] for event in events])
     assert "Secret" not in text

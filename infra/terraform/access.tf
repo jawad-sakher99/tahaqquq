@@ -52,6 +52,8 @@ locals {
     redirect_url        = "${local.ops_url.auth}/oauth2/callback"
     scope               = "openid email profile groups"
 
+    # The default, "force", makes Dex ask for consent at every sign-in.
+    approval_prompt       = "auto"
     code_challenge_method = "S256"
     allowed_groups        = [local.operators]
     # Any address, because the group decides.
@@ -107,11 +109,11 @@ resource "kubernetes_secret_v1" "dex" {
 resource "helm_release" "dex" {
   name        = "dex"
   namespace   = local.ops_ns
-  repository  = "https://charts.dexidp.io"
+  repository  = "oci://ghcr.io/dexidp/helm-charts"
   chart       = "dex"
   version     = "0.26.0"
   max_history = 5
-  timeout     = 600
+  timeout     = 1800
 
   values = [yamlencode({
     configSecret = { create = false, name = kubernetes_secret_v1.dex.metadata[0].name }
@@ -158,7 +160,7 @@ resource "helm_release" "oauth2_proxy" {
   chart       = "oauth2-proxy"
   version     = "10.7.4"
   max_history = 5
-  timeout     = 600
+  timeout     = 1800
 
   values = [yamlencode({
     config = {
