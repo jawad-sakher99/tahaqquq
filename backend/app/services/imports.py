@@ -233,6 +233,14 @@ def run_import(session: Session, payload: dict[str, Any]) -> None:
             )
             .values(status="running")
         )
+    # Before the import, in the order of ADR 0002: deleting the organisation locks it first and then its rows.
+    organisation = session.scalar(
+        select(Organisation.id)
+        .where(Organisation.id == organisation_id)
+        .with_for_update(read=True, key_share=True)
+    )
+    if organisation is None:
+        return
     statement = _lock_for_job(session, organisation_id, import_id)
     if statement is None or statement.status != "running":
         return  # cancelled, or this is the second run

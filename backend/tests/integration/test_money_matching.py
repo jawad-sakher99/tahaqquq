@@ -5,22 +5,25 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
+from app.importing.mapping import read_statement
 from app.jobs.worker import run_next_job
 from app.models import AuditEvent, Job, MatchSuggestion, Organisation, PaymentRequest, Transaction
 from app.models.matching import Rule
-from app.services import allocations, audit, collections, matching, organisations, payment_requests
+from app.services import allocations, audit, collections, imports, matching, organisations, payment_requests
 from app.services.allocations import MATCH_JOB, request_matching
 from tests.factories import Factory
 from tests.integration.money_checks import (
     Action,
     World,
     after_snapshot,
+    after_step,
     assert_money_is_sound,
     overlap,
     run_matching,
@@ -634,6 +637,45 @@ def test_deleting_the_organisation_while_the_job_wants_to_save(
     )
     [matcher] = together([job(world)])
     assert (finish().name, matcher.name) == ("ok", "ok")
+
+
+def upload_one_row(world: World) -> dict[str, Any]:
+    """A started import, and what its job gets."""
+    content = b"Date,Description,Sender,Amount,Reference\n2026-12-01,Fee,Example Payer,15.000,REF-1"
+    with get_sessionmaker()() as session:
+        upload = imports.upload(session, world.id, world.owner, content)
+        assert upload.mapping
+        imports.start(session, world.id, world.owner, upload.statement.id, upload.mapping, None)
+    return {"organisation_id": str(world.id), "import_id": str(upload.statement.id)}
+
+
+def test_deleting_the_organisation_while_an_import_runs(
+    make: Factory, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import has its row when the owner deletes the organisation, and only then saves the transfers."""
+    world = World(make)
+    name, payload = world.organisation.name, upload_one_row(world)
+    finish = after_step(
+        monkeypatch,
+        imports,
+        "read_statement",
+        read_statement,
+        lambda s: organisations.delete_organisation(s, world.id, world.owner, name),
+    )
+    [importer] = together([lambda s: imports.run_import(s, payload)])
+    assert (finish().name, importer.name) == ("ok", "ok")
+    assert_no_rows_left(db)
+
+
+def test_an_import_whose_organisation_is_being_deleted_ends_quietly(make: Factory, db: Session) -> None:
+    world = World(make)
+    name, payload = world.organisation.name, upload_one_row(world)
+    owner, importer = overlap(
+        lambda s: organisations.delete_organisation(s, world.id, world.owner, name),
+        lambda s: imports.run_import(s, payload),
+    )
+    assert (owner.name, importer.name) == ("ok", "ok")
+    assert_no_rows_left(db)
 
 
 def test_the_invariants_hold_after_a_long_random_session(make: Factory, run_jobs: Jobs) -> None:

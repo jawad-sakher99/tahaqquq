@@ -273,26 +273,32 @@ def after_snapshot(monkeypatch: pytest.MonkeyPatch, action: Action) -> None:
 
 
 def under_the_jobs_locks(monkeypatch: pytest.MonkeyPatch, action: Action) -> Callable[[], Outcome]:
-    """The next matching run locks its rows, then `action` starts and waits for one of them, then the run saves.
+    """The next matching run locks its rows, then `action` starts and waits for one of them, then the run saves."""
+    return after_step(monkeypatch, matching, "lock_requests", allocations.lock_requests, action)
 
-    Call the result after the run to get the outcome of the action.
+
+def after_step(
+    monkeypatch: pytest.MonkeyPatch, module: object, name: str, real: Callable[..., Any], action: Action
+) -> Callable[[], Outcome]:
+    """The next call of `real`, which `module` knows as `name`, starts `action` and returns once that waits or ends.
+
+    Call the result afterwards to get the outcome of the action.
     """
-    real = allocations.lock_requests
     outcome = Outcome()
     threads: list[threading.Thread] = []
 
-    def lock_requests(*args: Any) -> set[uuid.UUID]:
-        locked = real(*args)
+    def step(*args: Any) -> Any:
+        value = real(*args)
         if not threads:
             threads.append(_start(lambda: _in_session(action), outcome))
             while threads[0].is_alive() and not _someone_waits():
                 time.sleep(0.01)
-        return locked
+        return value
 
-    monkeypatch.setattr(matching, "lock_requests", lock_requests)
+    monkeypatch.setattr(module, name, step)
 
     def finish() -> Outcome:
-        assert threads, "the job never took its locks"
+        assert threads, "the step never ran"
         _join(threads)
         return outcome
 
