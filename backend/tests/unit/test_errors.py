@@ -1,8 +1,10 @@
 import json
 import logging
+from collections.abc import Iterator
 
 import pytest
 from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -29,6 +31,14 @@ def client() -> TestClient:
     def crash(token: str) -> None:
         raise RuntimeError("secret detail")
 
+    @app.get("/half")
+    def half() -> StreamingResponse:
+        def content() -> Iterator[str]:
+            yield "first part"
+            raise RuntimeError("secret detail")
+
+        return StreamingResponse(content())
+
     @app.post("/money")
     def money(body: Body) -> Body:
         return body
@@ -53,6 +63,11 @@ def test_unknown_route_and_crash_reveal_nothing(client: TestClient) -> None:
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "internal_error"
     assert "secret detail" not in response.text
+
+
+def test_a_crash_after_the_first_part_never_looks_like_a_complete_answer(client: TestClient) -> None:
+    with pytest.raises(RuntimeError):
+        TestClient(client.app).get("/half")
 
 
 def test_validation_error_does_not_echo_the_input(client: TestClient) -> None:

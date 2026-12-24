@@ -7,6 +7,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -18,8 +19,10 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.api_defaults import MAX_BODY_BYTES
+from app.core.config import get_settings
+from app.core.db import get_session
 from app.core.logging import JsonFormatter
-from app.main import app
+from app.main import app, create_app
 from app.models import Job
 from app.services import invitations
 from tests.factories import Factory
@@ -216,13 +219,40 @@ def test_every_error_has_one_shape(world: World, client: TestClient) -> None:
     not_text = owner.post(
         f"{base}/collections", content=b"\xff", headers={"content-type": "application/json"}
     )
-    assert_error(not_text, 400, "http_error")
+    assert_error(not_text, 400, "invalid_input")
 
 
 def test_a_crash_has_the_same_shape(broken_tables_after_setup: World) -> None:
     world = broken_tables_after_setup
     url = f"/organisations/{world.organisation.id}/collections/{world.text('collection_id')}/payment-requests"
     assert_error(world.callers["owner"].post(url, json=PAYER), 500, "internal_error")
+
+
+def test_a_crash_has_the_security_headers_of_single_service_hosting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken() -> None:
+        raise RuntimeError("no session")
+
+    (tmp_path / "index.html").write_text("web app")
+    monkeypatch.setattr(get_settings(), "static_dir", tmp_path)
+    single = create_app()
+    single.dependency_overrides[get_session] = broken
+    browser = TestClient(single, base_url="https://testserver", raise_server_exceptions=False)
+    good, crash = browser.get("/api/health/live"), browser.get("/api/health/ready")
+    assert_error(crash, 500, "internal_error")
+    for name in ("content-security-policy", "x-content-type-options", "referrer-policy", "x-robots-tag"):
+        assert crash.headers.get(name) == good.headers[name], name
+
+
+def test_a_connection_can_be_used_again_after_a_crash(broken_tables_after_setup: World, server: str) -> None:
+    world = broken_tables_after_setup
+    cookies = "; ".join(f"{name}={value}" for name, value in world.callers["owner"]._cookies.items())
+    url = f"{server}/api/organisations/{world.organisation.id}/collections/{world.text('collection_id')}"
+    with httpx.Client(headers={"cookie": cookies, "x-csrf-token": "csrf"}) as http:
+        for _ in range(3):
+            assert http.post(f"{url}/payment-requests", json=PAYER).status_code == 500
+            assert http.get(url).status_code == 200
 
 
 def _pieces(size: int) -> Iterator[bytes]:
