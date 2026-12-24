@@ -109,7 +109,9 @@ _LONGEST_MARK = max(map(len, _DEBIT_MARKS)) + 5  # room for dots and spaces
 def direction_unclear(row: Row, amount: Decimal) -> bool:
     """Whether another cell says "money out" while the amount has no minus sign."""
     return amount > 0 and any(
-        len(cell) <= _LONGEST_MARK and _name(cell) in _DEBIT_MARKS for cell in row.cells
+        # The first two only save time: most cells are dates, numbers and long texts.
+        len(cell) <= _LONGEST_MARK and not cell[:1].isdigit() and _name(cell) in _DEBIT_MARKS
+        for cell in row.cells
     )
 
 

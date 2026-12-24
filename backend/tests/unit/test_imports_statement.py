@@ -105,7 +105,7 @@ def test_a_person_chooses_when_day_and_month_can_be_swapped(
     assert (mapping.date_format, ambiguous) == (date_format, ask)
 
 
-@pytest.mark.parametrize("mark", ["DR", "Dr.", "D", "Debit", "مدين", "سحب"])
+@pytest.mark.parametrize("mark", ["DR", "Dr.", "(dr)", "D", "Debit", "مدين", "سحب"])
 def test_unsigned_amounts_with_a_debit_mark_are_never_money_in(mark: str) -> None:
     rows = table(["Date", "Amount", "Type"], ["13/10/2026", "15.000", "CR"], ["13/10/2026", "9.000", mark])
     assert suggest_mapping(rows) == (None, True)
