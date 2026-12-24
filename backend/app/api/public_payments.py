@@ -1,14 +1,19 @@
+import logging
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
+from starlette.exceptions import HTTPException
 
 from app.api.deps import client_ip
 from app.core.db import SessionDep
 from app.core.errors import AppError
 from app.services import public_payments
 from app.services.public_payments import PublicPayment
+
+logger = logging.getLogger(__name__)
 
 _PRIVATE_HEADERS = {
     "X-Robots-Tag": "noindex",
@@ -29,6 +34,14 @@ class PrivatePageRoute(APIRoute):
             except AppError as error:
                 error.headers = {**(error.headers or {}), **_PRIVATE_HEADERS}
                 raise
+            except (HTTPException, RequestValidationError):
+                raise
+            except Exception as error:
+                # The usual answer for a crash is written outside the routes, where these headers are not known.
+                logger.exception("unexpected error")
+                raise AppError(
+                    500, "internal_error", "Something went wrong on our side.", headers=_PRIVATE_HEADERS
+                ) from error
             response.headers.update(_PRIVATE_HEADERS)
             return response
 

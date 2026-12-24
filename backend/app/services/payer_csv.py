@@ -59,11 +59,12 @@ def western_digits(text: str) -> str:
 def clean_name(text: str) -> str:
     """Raises ValueError with a stable reason code."""
     name = " ".join(text.split())
-    if not name:
+    categories = {unicodedata.category(character) for character in name}
+    if categories <= {"Cf", "Zs"}:  # empty, or only invisible marks
         raise ValueError("name_missing")
     if len(name) > MAX_NAME_LENGTH:
         raise ValueError("name_too_long")
-    if any(unicodedata.category(character) == "Cc" for character in name):
+    if categories & {"Cc", "Cs"}:  # PostgreSQL stores neither NUL nor half a surrogate pair
         raise ValueError("name_invalid")
     return name
 

@@ -21,11 +21,19 @@ from typing import Literal
 
 from app.core.money import format_money
 from app.importing.files import MAX_CELL, MAX_ROWS, NO_VALUE, FileProblem, Row, too_many_rows
-from app.importing.mapping import Mapping
+from app.importing.mapping import Mapping, direction_unclear
 from app.importing.values import AMMAN, parse_amount, parse_date
 
 Direction = Literal["in", "out"]
-Reason = Literal["bad_date", "bad_amount", "missing_amount", "zero_amount", "both_amounts", "text_too_long"]
+Reason = Literal[
+    "bad_date",
+    "bad_amount",
+    "missing_amount",
+    "zero_amount",
+    "both_amounts",
+    "direction_unclear",
+    "text_too_long",
+]
 
 _BLANK_AMOUNTS = {"", "-", "--", "–", "—"}
 
@@ -67,7 +75,11 @@ def interpret(rows: list[Row], mapping: Mapping) -> tuple[list[StatementRow], li
             raise _invalid_mapping("There is a transaction in or above the header row.")
 
     data = rows[mapping.header_row + 1 :]
-    header_width = len(rows[mapping.header_row].cells)
+    # Empty cells at the end of the header do not count, unless the user chose such a column.
+    names = rows[mapping.header_row].cells
+    header_width = max(
+        mapping.last_column + 1, *(column for column, name in enumerate(names, start=1) if name), 0
+    )
     # Some files end every data row with an extra separator, so the usual width counts too.
     usual_width = max(
         header_width, Counter(len(row.cells) for row in data).most_common(1)[0][0] if data else 0
@@ -99,8 +111,8 @@ def _invalid_mapping(message: str) -> FileProblem:
 def _is_transaction(row: Row, mapping: Mapping) -> bool:
     try:
         _read_row(row, mapping, Counter())
-    except _Bad:
-        return False
+    except _Bad as problem:
+        return problem.reason == "direction_unclear"
     return True
 
 
@@ -148,6 +160,8 @@ def _read_amount(row: Row, mapping: Mapping) -> Decimal:
         amount = _amount(_cell(row, mapping.amount))
         if amount is None:
             raise _Bad("missing_amount")
+        if direction_unclear(row, amount):
+            raise _Bad("direction_unclear")
     else:
         credit, debit = _amount(_cell(row, mapping.credit)), _amount(_cell(row, mapping.debit))
         if credit is None and debit is None:
