@@ -52,6 +52,8 @@ locals {
     redirect_url        = "${local.ops_url.auth}/oauth2/callback"
     scope               = "openid email profile groups"
 
+    # The default, "force", makes Dex ask for consent at every sign-in.
+    approval_prompt       = "auto"
     code_challenge_method = "S256"
     allowed_groups        = [local.operators]
     # Any address, because the group decides.
