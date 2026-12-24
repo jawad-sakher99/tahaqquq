@@ -14,5 +14,16 @@ export default defineConfig({
     // The browser only ever talks to one origin, so cookies work the same way as in production.
     proxy: { "/api": { target: api, ws: true } },
   },
-  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts", css: false },
+  test: {
+    environment: "jsdom",
+    setupFiles: "./src/test-setup.ts",
+    css: false,
+    // One worker that makes jsdom once: little memory, and six times faster than one process per file.
+    pool: "vmForks",
+    fileParallelism: false,
+    // Not Jordan's time zone, so a date that follows the device fails.
+    env: { TZ: "America/New_York" },
+    unstubGlobals: true,
+    restoreMocks: true,
+  },
 });
