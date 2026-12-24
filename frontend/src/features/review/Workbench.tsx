@@ -204,6 +204,12 @@ export function Workbench(props: WorkbenchProps) {
         })}
       </h2>
 
+      {transaction.may_repeat && (
+        <Notice tone="warning">
+          <p className="font-semibold">{t("mayRepeat.title")}</p>
+          <p>{t("mayRepeat.body")}</p>
+        </Notice>
+      )}
       <div className="border-rule bg-surface rounded-md border">
         <StatementRow
           transaction={transaction}

@@ -67,5 +67,12 @@
   },
   "errors": {
     "organisation_not_empty": "This organisation already has collections or transfers, so sample data was not added."
+  },
+  "returned": {
+    "title_one": "1 confirmed payment may have been returned",
+    "title_other": "{{count}} confirmed payments may have been returned",
+    "body": "A later transfer out of the account holds the payer’s code, and no refund is recorded for it. Open the payer. Record the refund if you sent the money back, or undo the confirmation if the bank returned it.",
+    "more_one": "1 more appears here once you have handled these.",
+    "more_other": "{{count}} more appear here once you have handled these."
   }
 }

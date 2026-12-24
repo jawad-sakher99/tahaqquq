@@ -3,7 +3,12 @@
 (() => {
   const system = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => {
-    const saved = localStorage.getItem("theme");
+    let saved = null;
+    try {
+      saved = localStorage.getItem("theme");
+    } catch {
+      // The browser blocks the storage. The device decides.
+    }
     const dark = saved === "dark" || (saved !== "light" && system.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.querySelector('meta[name="theme-color"]').content = dark ? "#101828" : "#1d3fa6";

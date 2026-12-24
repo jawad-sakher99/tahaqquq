@@ -12,7 +12,7 @@ import { EventRow } from "./EventRow";
 
 export function AuditPage() {
   const { t } = useTranslation("audit");
-  const { id } = useOrganisation();
+  const { id, can } = useOrganisation();
   // The filters live in the address, so a filtered log can be linked to and the back button undoes a filter.
   const [params, setParams] = useSearchParams();
   const filters: Partial<Record<Filter, string>> = {};
@@ -36,7 +36,7 @@ export function AuditPage() {
       <header className="grid gap-4">
         <PageTitle>{t("title")}</PageTitle>
         <p className="text-ink-soft max-w-prose">{t("intro")}</p>
-        <ChainCheck key={id} organisationId={id} />
+        {can("view_audit") && <ChainCheck key={id} organisationId={id} />}
       </header>
       <AuditFilters filters={filters} onChange={setFilter} onClear={() => setParams({})} />
       {events.isPending && <Loading />}

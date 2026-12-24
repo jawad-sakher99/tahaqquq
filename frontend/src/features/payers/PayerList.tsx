@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorNotice } from "@/components/ErrorNotice";
@@ -17,8 +18,10 @@ export function PayerList({ collectionId }: { collectionId: string }) {
   const { can } = useOrganisation();
   const [panel, setPanel] = useState<"add" | "import" | null>(null);
   const [status, setStatus] = useState<StatusFilter | "">("");
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
+  // A link from the overview opens the page at one payer.
+  const linked = useSearchParams()[0].get("q") ?? "";
+  const [typed, setTyped] = useState(linked);
+  const [search, setSearch] = useState(linked);
   const heading = useRef<HTMLHeadingElement>(null);
   const collection = useCollectionInfo(collectionId);
   const payers = usePayers(collectionId, status, search);

@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/Button";
@@ -6,7 +6,7 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { formatAmount, formatDate, formatDateTime, isolate } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
@@ -139,6 +139,8 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [checked, setChecked] = useState(false);
+  // The server records one refund for this id, also when a lost answer makes the form send it again.
+  const [refundId] = useState(() => crypto.randomUUID());
 
   const fils = toFils(amount);
   const problem = !fils
@@ -152,12 +154,14 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
     mutationFn: (exactAmount: string) =>
       api<unknown>(`${organisationPath(organisation.id)}/payment-requests/${requestId}/refunds`, {
         method: "POST",
-        body: { amount: exactAmount, note: note.trim() },
+        body: { id: refundId, amount: exactAmount, note: note.trim() },
       }),
     onSuccess: async () => {
       await refresh();
       onClose();
     },
+    // The refund may be recorded although its answer was lost. The list above then shows it.
+    onError: () => refresh(),
   });
 
   return (
@@ -168,7 +172,7 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
         event.preventDefault();
         setChecked(true);
         if (!fils || problem) event.currentTarget.querySelector("input")?.focus();
-        else if (!record.isPending) record.mutate(fromFils(fils));
+        else record.mutate(fromFils(fils));
       }}
     >
       <Notice tone="warning">
@@ -193,7 +197,12 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      {record.isError && <ErrorNotice error={record.error} namespace="review" />}
+      {record.isError &&
+        (record.error instanceof ApiError && record.error.code === "personal_data_deleted" ? (
+          <Notice tone="problem">{t("refund.noteRefused")}</Notice>
+        ) : (
+          <ErrorNotice error={record.error} namespace="review" />
+        ))}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" busy={record.isPending}>
           {t("refund.submit")}

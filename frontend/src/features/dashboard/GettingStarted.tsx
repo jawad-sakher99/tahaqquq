@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button, buttonClass } from "@/components/Button";

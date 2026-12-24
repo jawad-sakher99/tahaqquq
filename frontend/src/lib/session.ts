@@ -1,7 +1,9 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useEffect } from "react";
 import i18n, { chooseLanguage, type Language } from "@/i18n";
 import { api, ApiError, mayHaveSession, onSessionEnd } from "./api";
+import { recall } from "@/lib/storage";
 
 export interface User {
   id: string;
@@ -61,7 +63,7 @@ export function useSignIn() {
     onSuccess: (user) => {
       accountLanguage = user.language;
       // A language chosen in this browser wins. A new browser takes the one from the account.
-      if (localStorage.getItem("language")) saveLanguage(i18n.language as Language);
+      if (recall("language")) saveLanguage(i18n.language as Language);
       else chooseLanguage(user.language);
       client.setQueryData(SESSION_KEY, user);
     },
