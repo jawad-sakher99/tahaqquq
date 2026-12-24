@@ -225,6 +225,7 @@ def test_the_page_says_whether_the_collection_is_open(
     assert page.get().json()["is_open"] is expected
 
 
+@pytest.mark.usefixtures("frozen_limits")
 def test_every_answer_stays_out_of_search_engines_caches_and_referrers(page: Page, db: Session) -> None:
     wrong = page.client.get(f"/api/public/payments/{uuid.uuid4()}")
     answers = [page.get(), page.claim(), wrong]
