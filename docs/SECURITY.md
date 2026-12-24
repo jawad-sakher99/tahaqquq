@@ -37,7 +37,7 @@ Tahaqquq holds no money and no bank sign-in, so there is none to steal.
 
 | Threat | What stops it |
 |---|---|
-| Wrong automatic confirmation | Only rule M1 confirms: `matching/engine.py` `_by_code`, `_is_exact`. `services/matching.py` `_is_certain` checks again and sends split, undone, refunded, repeated or returned money to a person |
+| Wrong automatic confirmation | Only rule M1 confirms: `matching/engine.py` `_by_code`, `_is_exact`. `services/matching.py` `_is_certain` checks again and sends split, undone, refunded, repeated, returned or turned down money to a person |
 | A decision on old data | `services/matching.py` `match_transactions` locks the rows, reads them again and leaves alone what changed |
 | Money counted twice | Row locks in `services/allocations.py`, then the database trigger `check_allocation`. One lock order, see [ADR 0002](adr/0002-money-guards.md) |
 | A bank row imported twice | Fingerprints in `importing/statement.py`, a unique constraint, and the warning `may_repeat` for other columns |
@@ -75,7 +75,7 @@ These are the points of section 6 of the plan.
 | Exports neutralise formulas | `core/csv_export.py` `safe_cell`, `services/excel_export.py` `_Sheet`, `frontend/src/features/payers/csv.ts` | Built, not tested |
 | Security headers and CSP | `infra/docker/nginx/nginx.conf.template`, `core/static_site.py` `SecurityHeadersMiddleware`, `core/api_defaults.py` (no caching) | Built, not tested |
 | Containers without root, read-only filesystem | `compose.prod.yaml`, `infra/helm/tahaqquq/templates/_helpers.tpl` | Built, not tested. Development containers run as root. A host that runs `single.Dockerfile` decides about the filesystem |
-| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data` | Built, not tested |
+| Export and delete personal data | `services/retention.py` `export_personal_data`, `delete_personal_data`, `empty_unneeded_texts` | Tested: `test_money_privacy.py` |
 | The audit log keeps ids, not names | `services/audit.py` `record`. No caller passes a name, contact detail, note or address | Built, not tested |
 
 ## Known limits
@@ -83,11 +83,11 @@ These are the points of section 6 of the plan.
 **Money**
 
 - **We believe the uploaded file.** A treasurer can upload an invented statement or choose the wrong columns. The audit log shows who did it.
-- **A transfer that is returned later stays confirmed.** If the outgoing row arrives after the confirmation, nobody is told. A person
-  has to undo it or record a refund.
-- **The same bank row from another file layout is stored as a second transfer.** The preview warns. It cannot pay on its own a request that already got
-  a transfer of the same amount, but a person can confirm it.
-- **Two clicks on "record refund" record two refunds,** up to what was paid. A refund record cannot be removed.
+- **A transfer that is returned later stays confirmed.** The dashboard lists the payment if the outgoing row names its code. A person
+  has to undo it or record a refund. A return without the code is not noticed.
+- **The same bank row from another file layout is stored as a second transfer.** The preview and the review queue warn. It cannot pay on
+  its own a request that already got a transfer of the same amount, but a person can confirm it.
+- **A refund record cannot be removed.** The form gives each refund an id, so two clicks record one refund.
 
 **Access**
 
@@ -99,7 +99,9 @@ These are the points of section 6 of the plan.
 
 **Privacy**
 
-- Deleting personal data does not reach transfers that were never confirmed, or backups. Backups are not encrypted.
+- Deleting personal data does not reach backups, money going out, or transfers that were never confirmed or suggested for the
+  collection. Backups are not encrypted.
+- A transfer that another collection needs keeps its sender and note. The daily clean-up empties them after that need ends.
 - An invitation email shows the organisation's name, which its owner chooses freely.
 
 **Operations**
@@ -118,7 +120,8 @@ These are the points of section 6 of the plan.
 | ZAP baseline scan | **Not run yet** |
 | Trivy scan of the images | **Not run yet** |
 | Python and npm dependency audit | **Not run yet** |
-| Tests for tenants, permissions and concurrency | **Not written yet** |
+| Tests for concurrency | `backend/tests/integration/test_money_*.py` |
+| Tests for tenants and permissions | On another branch, not merged here |
 
 ### ZAP baseline scan
 
