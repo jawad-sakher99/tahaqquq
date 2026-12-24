@@ -30,8 +30,8 @@ from app.models import (
     StatementImport,
     Transaction,
 )
+from app.services import allocations, matching
 from app.services.audit import verify_chain
-from app.services.matching import match_transactions
 from tests.factories import Factory
 
 Action = Callable[[Session], object]
@@ -88,7 +88,7 @@ class World:
 
 def run_matching(organisation_id: uuid.UUID) -> None:
     with get_sessionmaker().begin() as session:
-        match_transactions(session, {"organisation_id": str(organisation_id)})
+        matching.match_transactions(session, {"organisation_id": str(organisation_id)})
 
 
 def assert_money_is_sound(organisation_id: uuid.UUID) -> None:
@@ -267,6 +267,33 @@ def after_snapshot(monkeypatch: pytest.MonkeyPatch, action: Action) -> None:
         return decisions
 
     monkeypatch.setattr(engine, "match", match)
+
+
+def under_the_jobs_locks(monkeypatch: pytest.MonkeyPatch, action: Action) -> Callable[[], Outcome]:
+    """The next matching run locks its rows, then `action` starts and waits for one of them, then the run saves.
+
+    Call the result after the run to get the outcome of the action.
+    """
+    real = allocations.lock_requests
+    outcome = Outcome()
+    threads: list[threading.Thread] = []
+
+    def lock_requests(*args: Any) -> set[uuid.UUID]:
+        locked = real(*args)
+        if not threads:
+            threads.append(_start(lambda: _in_session(action), outcome))
+            while threads[0].is_alive() and not _someone_waits():
+                time.sleep(0.01)
+        return locked
+
+    monkeypatch.setattr(matching, "lock_requests", lock_requests)
+
+    def finish() -> Outcome:
+        assert threads, "the job never took its locks"
+        _join(threads)
+        return outcome
+
+    return finish
 
 
 def settle(world: World, run_jobs: Callable[[], int]) -> None:
