@@ -7,7 +7,9 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginx:1.30-alpine
+# The base image is rebuilt less often than its packages get security fixes.
+RUN apk upgrade --no-cache
 COPY --from=nginx nginx.conf.template /etc/nginx/templates/
 COPY --from=build /srv/dist /usr/share/nginx/html
 # The image's entrypoint writes /tmp/nginx.conf from the template. Only /tmp has to be writable.
