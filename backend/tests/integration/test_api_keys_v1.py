@@ -222,7 +222,7 @@ def test_another_organisations_records_do_not_exist(
 
 def test_a_price_option_of_another_collection_is_refused(shop: Integration, make: Factory) -> None:
     answer = shop.create(price_option_id=str(uuid.uuid4()))
-    assert (answer.status_code, code(answer)) == (422, "price_option_unknown")
+    assert (answer.status_code, code(answer)) == (404, "price_option_unknown")
 
 
 def test_only_owners_manage_keys(shop: Integration, make: Factory, client: TestClient, db: Session) -> None:
