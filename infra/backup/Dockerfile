@@ -15,7 +15,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
     && apt-get install -y --no-install-recommends "postgresql-client-$POSTGRES_MAJOR" \
-    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /var/lib/apt/lists/* /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem \
     && python -m pip uninstall --yes --root-user-action=ignore pip \
     && install -d -o 10001 -g 10001 -m 700 /backups
 COPY --from=build /srv /srv
