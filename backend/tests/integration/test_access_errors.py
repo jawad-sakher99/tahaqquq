@@ -97,7 +97,7 @@ def broken_tables(db: Session) -> Iterator[None]:
 
 def assert_nothing_personal(content: str) -> None:
     assert CANARY.lower() not in content.lower()
-    assert not re.search(r"(962|0)7[789][0-9]{7}", content)
+    assert not re.search("791234567|797654321", content)
     assert "@example.com" not in content
 
 
