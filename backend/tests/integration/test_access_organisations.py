@@ -19,7 +19,7 @@ from app.core.db import get_sessionmaker
 from app.core.security import hash_token
 from app.main import app
 from app.models import AuditEvent, Base, Invitation, Job, Membership, Organisation, User
-from app.services import audit, imports, invitations, rate_limit
+from app.services import audit, imports, invitations, rate_limit, webhooks
 from tests.factories import Caller, Factory
 from tests.integration.access_routes import MAPPING, TENANT_ROUTES, TenantRoute, World, snapshot
 
@@ -162,6 +162,25 @@ def test_a_change_that_waited_for_a_role_change_is_refused(
         return
     assert code(response) == ((404, "not_found") if removed else (403, "forbidden"))
     assert db.scalars(select(AuditEvent)).all() == []
+
+
+@pytest.mark.parametrize("path", ["/webhooks/{webhook_id}/test", "/webhook-deliveries/{delivery_id}/resend"])
+def test_nothing_is_sent_by_hand_after_the_role_was_taken_away(
+    path: str, world: World, monkeypatch: pytest.MonkeyPatch, db: Session
+) -> None:
+    """The role changes between the check of the route and the work."""
+    limit = webhooks._limit_manual_sends
+
+    def limit_then_demote(session: Session, organisation_id: uuid.UUID) -> None:
+        limit(session, organisation_id)
+        with get_sessionmaker().begin() as other:
+            owner = Membership.user_id == world.users["owner"].id
+            other.execute(update(Membership).where(owner).values(role="viewer"))
+
+    monkeypatch.setattr(webhooks, "_limit_manual_sends", limit_then_demote)
+    route = next(route for route in TENANT_ROUTES if route.path == path)
+    assert code(route.call(world.callers["owner"], world)) == (403, "forbidden")
+    assert db.scalars(select(Job)).all() == []
 
 
 def test_a_role_change_waits_for_a_change_that_has_started(
