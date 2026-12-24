@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests",
+  // Pictures for the README change files of the repository, so they are only taken when asked for.
+  testIgnore: process.env.E2E_SCREENSHOTS ? [] : "screenshots.spec.ts",
   globalSetup: "./global-setup.ts",
   // One browser at a time: this also runs on a laptop with little memory.
   workers: 1,
