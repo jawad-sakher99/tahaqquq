@@ -105,6 +105,35 @@ def test_a_person_chooses_when_day_and_month_can_be_swapped(
     assert (mapping.date_format, ambiguous) == (date_format, ask)
 
 
+@pytest.mark.parametrize("mark", ["DR", "Dr.", "D", "Debit", "مدين", "سحب"])
+def test_unsigned_amounts_with_a_debit_mark_are_never_money_in(mark: str) -> None:
+    rows = table(["Date", "Amount", "Type"], ["13/10/2026", "15.000", "CR"], ["13/10/2026", "9.000", mark])
+    assert suggest_mapping(rows) == (None, True)
+    valid, bad = interpret(rows, Mapping(**SIGNED))
+    assert [(kept.direction, kept.amount) for kept in valid] == [("in", Decimal(15))]
+    assert bad == [BadRow(3, "direction_unclear")]
+
+
+def test_a_debit_mark_next_to_a_minus_sign_is_clear() -> None:
+    rows = table(["Date", "Amount", "Type"], ["13/10/2026", "15.000", "CR"], ["13/10/2026", "-9.000", "DR"])
+    mapping, _ = suggest_mapping(rows)
+    assert mapping is not None
+    valid, bad = interpret(rows, mapping)
+    assert not bad
+    assert [kept.direction for kept in valid] == ["in", "out"]
+
+
+def test_a_debit_word_inside_a_longer_text_is_no_mark() -> None:
+    assert row(note="Dr. Sami, debit card").direction == "in"
+
+
+def test_an_unclear_transaction_above_the_header_is_not_lost_silently() -> None:
+    rows = table(["Date", "Amount", "Type"], ["01/10/2026", "5", "DR"], ["02/10/2026", "6", "CR"])
+    with pytest.raises(FileProblem) as caught:
+        interpret(rows, Mapping(**{**SIGNED, "header_row": 1}))
+    assert caught.value.code == "invalid_mapping"
+
+
 def test_two_sheets_that_could_be_the_statement_are_not_chosen_from() -> None:
     from tests.unit.test_imports_files import workbook
 

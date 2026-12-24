@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.importing.files import MAX_FILE_BYTES, MAX_ROWS
 from app.importing.values import AMMAN
 from app.jobs.worker import run_next_job
-from app.models import AuditEvent, Job, LayoutProfile, Organisation, StatementImport, Transaction
+from app.models import Allocation, AuditEvent, Job, LayoutProfile, Organisation, StatementImport, Transaction
 from app.services import imports as service
 from app.services.rate_limit import hit
 from tests.factories import Caller, Factory
@@ -602,6 +602,24 @@ def test_bad_rows_are_listed_and_the_valid_ones_are_imported(statements: Stateme
         "Sami",
         datetime(2026, 9, 30, 21, tzinfo=UTC),
     )
+
+
+def test_money_going_out_without_a_minus_sign_never_pays(
+    statements: Statements, make: Factory, db: Session
+) -> None:
+    request = make.request(make.collection(statements.organisation), "15.000")
+    day = (datetime.now(AMMAN) - timedelta(days=1)).strftime("%d/%m/%Y")
+    content = csv(f"{day},15.000,DR,Refund {request.reference}", header="Date,Amount,Type,Note")
+    uploaded = statements.upload(content).json()
+    assert uploaded["suggested_mapping"] is None
+    mapping = {**MAPPING, "sender": None, "reference": None}
+    import_id = uploaded["import"]["id"]
+    preview = statements.preview(import_id, mapping).json()
+    assert preview["bad_rows"] == [{"line": 2, "reason": "direction_unclear"}]
+    assert statements.start(import_id, mapping).status_code == 200
+    statements.run_jobs()
+    assert stored(db) == []
+    assert db.scalar(select(func.count()).select_from(Allocation)) == 0
 
 
 # Saved layouts
