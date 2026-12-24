@@ -104,7 +104,10 @@ def assert_money_is_sound(organisation_id: uuid.UUID) -> None:
         requests = {r.id: r for r in rows(PaymentRequest)}
         allocations = rows(Allocation)
         refunds = rows(RefundRecord)
-        events = rows(AuditEvent)
+        log = sorted(rows(AuditEvent), key=lambda e: e.position)
+        # The demo organisation is deleted and made again under one id. Its log stays, its rows are new.
+        begin = max((i for i, e in enumerate(log) if e.action == "organisation.deleted"), default=-1) + 1
+        events = log[begin:]
 
         given: defaultdict[uuid.UUID, Decimal] = defaultdict(Decimal)
         paid: defaultdict[uuid.UUID, Decimal] = defaultdict(Decimal)
@@ -144,10 +147,10 @@ def assert_money_is_sound(organisation_id: uuid.UUID) -> None:
         for transaction in transactions.values():
             assert dismissals[transaction.id] == (transaction.dismissed_at is not None)
 
-        if events:
+        if log:
             report = verify_chain(session, organisation_id)
             assert report.intact, report
-            assert report.checked == len(events)
+            assert report.checked == len(log)
 
 
 @dataclass
