@@ -19,7 +19,7 @@ spec:
         {{- include "tahaqquq.labels" $ctx | nindent 8 }}
     spec:
       {{- include "tahaqquq.podDefaults" . | nindent 6 }}
-      terminationGracePeriodSeconds: 45
+      terminationGracePeriodSeconds: 55
       securityContext:
         {{- include "tahaqquq.podSecurity" 101 | nindent 8 }}
       topologySpreadConstraints:
@@ -44,7 +44,8 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
           lifecycle:
-            preStop: { sleep: { seconds: 5 } }
+            # Like the API.
+            preStop: { sleep: { seconds: 15 } }
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
           volumeMounts:

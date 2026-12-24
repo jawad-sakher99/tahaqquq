@@ -95,16 +95,16 @@ jobs:
           set -uo pipefail
           rm -f /tmp/answers
           while true; do
-            curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 "$URL/api/health/ready" >> /tmp/answers
+            curl -s -o /dev/null -w '%{http_code} %{errormsg}\n' --max-time 10 "$URL/api/health/ready" >> /tmp/answers
             sleep 0.1
           done &
           prober=$!
           "$@"; result=$?
-          sleep 15 # The last old pods are still ending.
+          sleep 25 # The last old pods are still ending.
           kill "$prober"
           sort /tmp/answers | uniq -c
           [ -s /tmp/answers ] || { echo "No request was made."; exit 99; }
-          if grep -qv '^200$' /tmp/answers; then echo "Requests failed during the rollout."; exit 99; fi
+          if grep -qv '^200 ' /tmp/answers; then echo "Requests failed during the rollout."; exit 99; fi
           exit "$result"
           EOF
 
