@@ -1,7 +1,8 @@
 name: CI
 
-# Manual only while features are being built. The pull request and main triggers come back with the test stage.
 on:
+  pull_request:
+  push: { branches: [main] }
   workflow_dispatch:
 
 concurrency:
