@@ -3,12 +3,12 @@
 import base64
 import uuid
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 
 from app.core.errors import AppError, not_found
 from app.core.money import Money
@@ -33,6 +33,8 @@ class TransactionItem(BaseModel):
     note: str
     bank_reference: str | None
     dismissed_at: datetime | None
+    # Another import brought a transfer that looks the same. It may be this one, read with other columns.
+    may_repeat: bool
 
 
 class SuggestionItem(BaseModel):
@@ -140,6 +142,7 @@ def list_review(
                 request=requests[suggestion.request_id],
             )
         )
+    repeated = _may_repeat(session, organisation_id, [transaction.id for transaction, _ in page])
     items = [
         ReviewItem(
             transaction=TransactionItem(
@@ -151,12 +154,47 @@ def list_review(
                 note=transaction.note,
                 bank_reference=transaction.bank_reference,
                 dismissed_at=transaction.dismissed_at,
+                may_repeat=transaction.id in repeated,
             ),
             suggestions=by_transaction[transaction.id],
         )
         for transaction, remaining in page
     ]
     return ReviewPage(items=items, next_cursor=_encode_cursor(page[-1][0]) if len(rows) > PAGE_SIZE else None)
+
+
+def _may_repeat(
+    session: Session, organisation_id: uuid.UUID, transaction_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Those with a twin from another import: the same day in Amman and amount, and the same note or sender."""
+    twin = aliased(Transaction)
+
+    def day(booked_at: InstrumentedAttribute[datetime]) -> ColumnElement[date]:
+        return func.date(func.timezone("Asia/Amman", booked_at))
+
+    def same(ours: InstrumentedAttribute[str], theirs: InstrumentedAttribute[str]) -> ColumnElement[bool]:
+        return and_(ours != "", func.lower(func.trim(ours)) == func.lower(func.trim(theirs)))
+
+    return set(
+        session.scalars(
+            select(Transaction.id)
+            .join(
+                twin,
+                and_(
+                    twin.organisation_id == Transaction.organisation_id,
+                    twin.amount == Transaction.amount,
+                    day(twin.booked_at) == day(Transaction.booked_at),
+                    twin.import_id != Transaction.import_id,
+                ),
+            )
+            .where(
+                Transaction.organisation_id == organisation_id,
+                Transaction.id.in_(transaction_ids),
+                twin.direction == "in",
+                or_(same(Transaction.note, twin.note), same(Transaction.sender_name, twin.sender_name)),
+            )
+        )
+    )
 
 
 def _encode_cursor(transaction: Transaction) -> str:
