@@ -205,6 +205,15 @@ def test_payers_of_an_app_keep_their_codes_and_amounts(header: str, tmp_path: Pa
     assert all(begin <= t.booked_at < begin + timedelta(days=60) for t in scenario.transactions)
 
 
+def test_payers_who_already_paid_something_are_left_out(tmp_path: Path) -> None:
+    states = ("paid", "unpaid", "partial", "cancelled")
+    lines = [f"{code},سارة,20.000,{state}" for code, state in zip(CODES, states, strict=True)]
+    path = _payers_file(tmp_path, "Reference,Payer name,Amount due (JOD),Status", *lines)
+    assert [payer.code for payer in files.read_payers(path)] == [CODES[1]]
+    with pytest.raises(ValueError, match="nobody"):
+        files.read_payers(_payers_file(tmp_path, "Reference,Payer name,Amount due (JOD),Status", lines[0]))
+
+
 @pytest.mark.parametrize(
     ("header", "line"),
     [

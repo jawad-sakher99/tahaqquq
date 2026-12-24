@@ -33,11 +33,11 @@ The same seed, count, layout and start day give the same bytes on the same Pytho
 The app creates its own codes, so a statement has to be made after the payers exist:
 
 1. Import `payers.csv` into an open collection.
-2. Export the payers. The file needs the columns `name`, `code` and `amount` (or `payer_name`, `reference`, `amount_due`).
+2. Download the personal data of the collection as its owner. Any CSV with the columns `name`, `code` and `amount` works too.
 3. `python -m bank_sim statement --payers payers-export.csv --start 2026-12-01 --out DIR`
 
-`--start` is the first day of the 60-day statement. Choose it so that the collection is open on those days. Every payer in the
-file must be open and unpaid. Situations that need another state (late, cancelled, paid earlier) or two people with one
+`--start` is the first day of the 60-day statement. Choose it so that the collection is open on those days. If the file
+has a `Status` column, only `unpaid` rows are used. Without one, every payer in it must be open and unpaid. Situations that need another state (late, cancelled, paid earlier) or two people with one
 name are left out. When all payers are used, the remaining rows are unrelated income and outgoing payments.
 
 ## Layouts
