@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.db import get_engine
 from app.models import PaymentRequest, Transaction
 from tests.factories import Factory
 from tests.integration.money_checks import World, together
@@ -133,6 +134,27 @@ def test_raw_inserts_at_the_same_moment_never_exceed_the_amount(db: Session, mak
     assert total == 4 * [o.name for o in outcomes].count("ok")
     assert total in (4, 8)
     assert {o.name for o in outcomes} <= {"ok", "IntegrityError 23514", "OperationalError 40P01"}
+
+
+@pytest.mark.parametrize("level", ["REPEATABLE READ", "SERIALIZABLE"])
+def test_an_isolation_level_that_hides_other_allocations_is_refused(
+    db: Session, make: Factory, level: str
+) -> None:
+    world = World(make)
+    transfer, request = world.transfer("10.000"), world.request()
+    engine = get_engine().execution_options(isolation_level=level)
+    with Session(engine) as old, pytest.raises(IntegrityError) as caught:
+        old.execute(text("SELECT count(*) FROM allocations"))  # the snapshot begins
+        allocate(db, world.id, transfer, request, "10.000")
+        db.commit()
+        allocate(old, world.id, transfer, request, "10.000")
+    assert refused(caught) == "allocation_isolation"
+
+
+def test_the_audit_log_cannot_be_truncated(db: Session) -> None:
+    with pytest.raises(IntegrityError) as caught:
+        db.execute(text("TRUNCATE audit_events"))
+    assert refused(caught) == "audit_append_only"
 
 
 @pytest.mark.parametrize(
