@@ -21,6 +21,7 @@ from sqlalchemy import (
     func,
     insert,
     literal,
+    or_,
     select,
     true,
     union_all,
@@ -68,7 +69,8 @@ class _OpenTransaction:
 @dataclass(frozen=True)
 class _Request:
     facts: engine.Request
-    # Money went back, or the same amount came before: new money may be a mistake, or one transfer imported twice.
+    # Money went back, the same amount came before, or a person turned such a transfer down: new money may be a
+    # mistake, or one transfer imported twice.
     needs_person: bool
 
 
@@ -106,11 +108,6 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
         ),
     )
 
-    returned = (
-        _returned_codes(session, organisation_id)
-        if any(decision.outcome == "confirm" for decision in decisions)
-        else set()
-    )
     confirmations: dict[uuid.UUID, tuple[uuid.UUID, _Suggestion]] = {}
     postponed: set[uuid.UUID] = set()
     wanted: dict[uuid.UUID, dict[uuid.UUID, _Suggestion]] = {}
@@ -122,7 +119,7 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
             for c in decision.candidates
         }
         if decision.outcome == "confirm" and _is_certain(
-            transactions[decision.transaction_id], requests, suggestions, returned
+            transactions[decision.transaction_id], requests, suggestions
         ):
             if len(confirmations) < MAX_CONFIRMATIONS:
                 confirmations[decision.transaction_id] = next(iter(suggestions.items()))
@@ -196,7 +193,6 @@ def _is_certain(
     transaction: _OpenTransaction,
     requests: dict[uuid.UUID, _Request],
     suggestions: dict[uuid.UUID, _Suggestion],
-    returned: set[str],
 ) -> bool:
     """Checks the engine's answer once more and adds what the engine cannot know. Anything else goes to a person."""
     if len(suggestions) != 1 or transaction.touched:
@@ -205,22 +201,31 @@ def _is_certain(
     request = requests[request_id]
     return (
         not request.needs_person
-        and request.facts.reference not in returned
         and request.facts.state == "open"
         and request.facts.due == suggestion.amount == transaction.facts.amount
     )
 
 
-def _returned_codes(session: Session, organisation_id: uuid.UUID) -> set[str]:
-    """Codes that money going out carries: the transfer was sent back, or the organiser refunded it."""
-    notes = session.scalars(
-        select(Transaction.note).where(
+def _set_aside_codes(
+    session: Session, organisation_id: uuid.UUID
+) -> tuple[set[str], set[tuple[str, Decimal]]]:
+    """Codes on money going out, which was sent back or refunded, and codes with the amount of dismissed transfers."""
+    rows = session.execute(
+        select(Transaction.direction, Transaction.amount, Transaction.note).where(
             Transaction.organisation_id == organisation_id,
-            Transaction.direction == "out",
             Transaction.note != "",
+            or_(Transaction.direction == "out", Transaction.dismissed_at.is_not(None)),
         )
     )
-    return {code for note in notes for code in find_codes(note)}
+    returned: set[str] = set()
+    dismissed: set[tuple[str, Decimal]] = set()
+    for direction, amount, note in rows:
+        for code in find_codes(note):
+            if direction == "out":
+                returned.add(code)
+            else:
+                dismissed.add((code, amount))
+    return returned, dismissed
 
 
 def _auto_confirm(session: Session, organisation_id: uuid.UUID) -> bool | None:
@@ -292,11 +297,22 @@ def _requests(
 ) -> dict[uuid.UUID, _Request]:
     """Cancelled, closed and paid ones too: money that arrives for them must be explained."""
     balance = balances()
-    # Undone confirmations count too. Another file layout gives the same bank row a second identity.
-    same_amount_before = exists().where(
-        Allocation.request_id == PaymentRequest.id,
-        Transaction.id == Allocation.transaction_id,
-        Transaction.amount == PaymentRequest.amount_due - balance.c.paid,
+    returned, dismissed = _set_aside_codes(session, organisation_id)
+    # Undone confirmations and rejected suggestions count too. Another file layout gives the same bank row a second
+    # identity, about which nobody was asked yet.
+    still_due = Transaction.amount == PaymentRequest.amount_due - balance.c.paid
+    same_amount_before = or_(
+        exists().where(
+            Allocation.request_id == PaymentRequest.id,
+            Transaction.id == Allocation.transaction_id,
+            still_due,
+        ),
+        exists().where(
+            MatchSuggestion.request_id == PaymentRequest.id,
+            MatchSuggestion.status == "rejected",
+            Transaction.id == MatchSuggestion.transaction_id,
+            still_due,
+        ),
     )
     rows = session.execute(
         select(
@@ -336,7 +352,12 @@ def _requests(
                 opens_at=row.opens_at,
                 closes_at=row.closes_at,
             ),
-            needs_person=row.refunded > 0 or row.same_amount_before,
+            needs_person=(
+                row.refunded > 0
+                or row.same_amount_before
+                or row.reference in returned
+                or (row.reference, due) in dismissed
+            ),
         )
     return requests
 

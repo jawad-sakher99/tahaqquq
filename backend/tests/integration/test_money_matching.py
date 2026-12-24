@@ -364,6 +364,20 @@ def test_what_a_person_does_after_the_snapshot_stops_the_confirmation(
     assert (transfer.id, request.id) not in world.automatic()
 
 
+def test_a_return_imported_while_the_job_takes_its_locks_stops_the_confirmation(
+    make: Factory, run_jobs: Jobs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = World(make)
+    request = world.request()
+    transfer = world.paying(request)
+    finish = under_the_jobs_locks(monkeypatch, _outgoing(world, transfer, request))
+    world.match()
+    assert finish().name == "ok"
+    assert world.automatic() == set()
+    settle(world, run_jobs)
+    assert set(world.suggested(transfer)) == {request.id}
+
+
 def test_a_transfer_restored_after_the_snapshot_is_seen_by_the_next_run(
     make: Factory, run_jobs: Jobs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
