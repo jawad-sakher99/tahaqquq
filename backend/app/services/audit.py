@@ -3,11 +3,12 @@
 import hashlib
 import json
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, NoReturn
 
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from app.core.logging import request_id_var
@@ -50,6 +51,17 @@ def _as_stored(value: dict[str, Any] | None) -> dict[str, Any] | None:
     return stored
 
 
+@dataclass(frozen=True)
+class Entry:
+    """What one event says. `before` and `after` as in `record`."""
+
+    action: str
+    target_type: str
+    target_id: uuid.UUID | None
+    before: dict[str, Any] | None = None
+    after: dict[str, Any] | None = None
+
+
 def record(
     session: Session,
     *,
@@ -66,6 +78,13 @@ def record(
     `before` and `after` hold ids, amounts (as strings) and states, never names or contact details.
     Call it last: it holds the organisation's chain until the commit.
     """
+    record_many(session, organisation_id, actor_id, [Entry(action, target_type, target_id, before, after)])
+
+
+def record_many(
+    session: Session, organisation_id: uuid.UUID, actor_id: uuid.UUID | None, entries: Sequence[Entry]
+) -> None:
+    """The same as `record` for each entry in order, without asking the database for every link of the chain."""
     session.flush()
     # The lock and the read are separate statements: under READ COMMITTED the read then sees the event that the
     # previous holder of the lock committed.
@@ -76,22 +95,27 @@ def record(
         .order_by(AuditEvent.position.desc())
         .limit(1)
     )
-    event = AuditEvent(
-        id=uuid.uuid4(),
-        organisation_id=organisation_id,
-        actor_id=actor_id,
-        action=action,
-        target_type=target_type,
-        target_id=target_id,
-        before=_as_stored(before),
-        after=_as_stored(after),
-        request_id=request_id_var.get(),
-        created_at=datetime.now(UTC),
-        previous_hash=previous or GENESIS_HASH,
-    )
-    event.hash = event_hash(event)
-    session.add(event)
-    session.flush()
+    rows: list[dict[str, Any]] = []
+    for entry in entries:
+        row: dict[str, Any] = {
+            "id": uuid.uuid4(),
+            "organisation_id": organisation_id,
+            "actor_id": actor_id,
+            "action": entry.action,
+            "target_type": entry.target_type,
+            "target_id": entry.target_id,
+            "before": _as_stored(entry.before),
+            "after": _as_stored(entry.after),
+            "request_id": request_id_var.get(),
+            "created_at": datetime.now(UTC),
+            "previous_hash": previous or GENESIS_HASH,
+        }
+        previous = row["hash"] = event_hash(AuditEvent(**row))
+        rows.append(row)
+    if not rows:
+        return
+    # One execution per row, in this order, so the positions follow the chain. render_nulls keeps it one batch.
+    session.execute(insert(AuditEvent).execution_options(render_nulls=True), rows)
     # Whatever is worth an audit event is worth a refresh of the open screens.
     publish_change(session, organisation_id)
 

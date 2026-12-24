@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
 from app.jobs.worker import run_next_job
-from app.models import Job, MatchSuggestion, Organisation, PaymentRequest, Transaction
+from app.models import AuditEvent, Job, MatchSuggestion, Organisation, PaymentRequest, Transaction
 from app.models.matching import Rule
 from app.services import allocations, audit, collections, matching, organisations, payment_requests
 from app.services.allocations import MATCH_JOB, request_matching
@@ -472,6 +472,42 @@ def test_many_changes_wait_for_one_run(make: Factory) -> None:
     assert waiting_jobs() == 1
 
 
+def test_a_new_setting_or_date_is_followed_by_a_matching_run(make: Factory, run_jobs: Jobs) -> None:
+    world = World(make, auto_confirm=False)
+    request = world.request()
+    transfer = world.paying(request)
+    price = collections.PriceOptionInput(label="Fee", amount=D("15.000"))
+
+    def save(closes_at: datetime | None, title: str) -> None:
+        def update(session: Session) -> None:
+            nonlocal price
+            data = collections.CollectionInput(
+                title=title, cliq_alias="EXAMPLE", closes_at=closes_at, price_options=[price]
+            )
+            view = collections.update_collection(session, world.id, world.owner, world.collection.id, data)
+            [option] = view.price_options
+            price = collections.PriceOptionInput(id=option.id, label=option.label, amount=option.amount)
+
+        run(update)
+
+    save(None, "Workshop")
+    run_jobs()
+    assert world.suggested(transfer) == {request.id: "M1"}
+    save(None, "Another title")
+    assert waiting_jobs() == 0
+    save(datetime.now(UTC) + timedelta(days=9), "Another title")
+    assert waiting_jobs() == 1
+    run_jobs()
+    run(close(world))
+    settle(world, run_jobs)
+    assert world.suggested(transfer) == {request.id: "M7"}
+    run(lambda s: collections.open_collection(s, world.id, world.owner, world.collection.id))
+    run_jobs()
+    run(switch(world, True))
+    settle(world, run_jobs)
+    assert world.automatic() == {(transfer.id, request.id)}
+
+
 def test_a_change_saved_while_the_job_is_being_taken_is_seen_by_a_later_run(
     make: Factory, run_jobs: Jobs
 ) -> None:
@@ -493,19 +529,19 @@ def test_a_worker_that_dies_during_a_run_leaves_nothing_and_the_next_one_confirm
     pairs = {(world.paying(request).id, request.id) for request in [world.request() for _ in range(3)]}
     request_matching(db, world.id)
     db.commit()
-    real, calls = audit.record, 0
+    real, calls = audit.event_hash, 0
 
-    def dies(*args: object, **values: object) -> None:
+    def dies(event: AuditEvent) -> str:
         nonlocal calls
         calls += 1
         if calls == 2:
             raise RuntimeError("power cut")
-        real(*args, **values)  # type: ignore[arg-type]
+        return real(event)
 
-    monkeypatch.setattr(audit, "record", dies)
+    monkeypatch.setattr(audit, "event_hash", dies)
     assert run_next_job()
     assert world.active() == []
-    monkeypatch.setattr(audit, "record", real)
+    monkeypatch.setattr(audit, "event_hash", real)
     db.execute(Job.__table__.update().values(run_after=func.now()))  # type: ignore[attr-defined]
     db.commit()
     settle(world, run_jobs)

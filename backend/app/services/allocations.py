@@ -45,10 +45,16 @@ def _already_allocated() -> AppError:
     return AppError(409, "already_allocated", "This transfer is already confirmed. Undo that first.")
 
 
+def _refund_id_used() -> AppError:
+    return AppError(409, "refund_id_used", "This id already belongs to another refund record.")
+
+
 _GUARD_ERRORS = {
     "allocation_total": _exceeds_transaction,
     "allocation_direction": _not_incoming,
     "allocation_organisation": not_found,
+    # Two requests at the same moment with one id for different payments. The same payment waits at its lock.
+    "pk_refund_records": _refund_id_used,
 }
 
 
@@ -57,11 +63,7 @@ class PaymentChange:
     """One change to a request's paid amount, with its audit event."""
 
     request_id: uuid.UUID
-    action: str
-    target_type: str
-    target_id: uuid.UUID
-    before: dict[str, Any] | None = None
-    after: dict[str, Any] | None = None
+    event: audit.Entry
 
 
 def save_payment_changes(
@@ -83,17 +85,7 @@ def save_payment_changes(
         raise
     request_matching(session, organisation_id)
     emit_payment_changed(session, organisation_id, {change.request_id for change in changes})
-    for change in changes:
-        audit.record(
-            session,
-            organisation_id=organisation_id,
-            actor_id=actor_id,
-            action=change.action,
-            target_type=change.target_type,
-            target_id=change.target_id,
-            before=change.before,
-            after=change.after,
-        )
+    audit.record_many(session, organisation_id, actor_id, [change.event for change in changes])
 
 
 def request_matching(session: Session, organisation_id: uuid.UUID) -> None:
@@ -229,7 +221,9 @@ def add_allocations(
     ]
     session.add_all(allocations)
     changes = [
-        PaymentChange(a.request_id, "allocation.created", "allocation", a.id, after=_allocation_facts(a))
+        PaymentChange(
+            a.request_id, audit.Entry("allocation.created", "allocation", a.id, after=_allocation_facts(a))
+        )
         for a in allocations
     ]
     save_payment_changes(session, organisation_id, actor_id, changes)
@@ -355,11 +349,13 @@ def reverse(
     changes = [
         PaymentChange(
             allocation.request_id,
-            "allocation.reversed",
-            "allocation",
-            allocation.id,
-            before={**facts, "reversed": False},
-            after={**facts, "reversed": True},
+            audit.Entry(
+                "allocation.reversed",
+                "allocation",
+                allocation.id,
+                before={**facts, "reversed": False},
+                after={**facts, "reversed": True},
+            ),
         )
     ]
     save_payment_changes(session, organisation_id, actor_id, changes)
@@ -373,18 +369,33 @@ def record_refund(
     organisation_id: uuid.UUID,
     actor_id: uuid.UUID,
     request_id: uuid.UUID,
+    refund_id: uuid.UUID,
     amount: Decimal,
     note: str,
 ) -> RefundRecord:
-    """Notes that the organiser returned money outside Tahaqquq, never more than what was paid."""
+    """Notes that the organiser returned money outside Tahaqquq, never more than what was paid.
+
+    The form makes the id, so a second click or a repeated request returns the first record and adds nothing.
+    """
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     if not lock_requests(session, organisation_id, [request_id]):
         raise not_found()
+    # After the lock, so that the second of two clicks sees what the first one saved.
+    known = session.get(RefundRecord, refund_id)
+    if known is not None:
+        if (known.organisation_id, known.request_id, known.amount, known.note) != (
+            organisation_id,
+            request_id,
+            amount,
+            note,
+        ):
+            raise _refund_id_used()
+        return known
     allocated, refunded = _request_balance(session, organisation_id, request_id)
     if amount > allocated - refunded:
         raise AppError(409, "refund_exceeds_paid", "The refund is more than what was paid.")
     refund = RefundRecord(
-        id=uuid.uuid4(),
+        id=refund_id,
         organisation_id=organisation_id,
         request_id=request_id,
         amount=amount,
@@ -397,7 +408,7 @@ def record_refund(
         session,
         organisation_id,
         actor_id,
-        [PaymentChange(request_id, "refund.recorded", "refund_record", refund.id, after=facts)],
+        [PaymentChange(request_id, audit.Entry("refund.recorded", "refund_record", refund.id, after=facts))],
     )
     session.commit()
     return refund
@@ -441,20 +452,20 @@ def reject(
     for suggestion in rejected:
         suggestion.status = "rejected"
     request_matching(session, organisation_id)
-    for suggestion in rejected:
-        audit.record(
-            session,
-            organisation_id=organisation_id,
-            actor_id=actor_id,
-            action="suggestion.rejected",
-            target_type="match_suggestion",
-            target_id=suggestion.id,
+    events = [
+        audit.Entry(
+            "suggestion.rejected",
+            "match_suggestion",
+            suggestion.id,
             after={
                 "transaction_id": str(transaction_id),
                 "request_id": str(suggestion.request_id),
                 "rule": suggestion.rule,
             },
         )
+        for suggestion in rejected
+    ]
+    audit.record_many(session, organisation_id, actor_id, events)
     session.commit()
 
 

@@ -36,9 +36,12 @@ def undo(world: World, allocation_id: uuid.UUID) -> Action:
     return lambda session: allocations.reverse(session, world.id, world.owner, allocation_id)
 
 
-def refund(world: World, request: PaymentRequest, amount: str) -> Action:
+def refund(
+    world: World, request: PaymentRequest, amount: str, refund_id: uuid.UUID | None = None, note: str = ""
+) -> Action:
+    """Without an id every call is another opened form."""
     return lambda session: allocations.record_refund(
-        session, world.id, world.owner, request.id, D(amount), ""
+        session, world.id, world.owner, request.id, refund_id or uuid.uuid4(), D(amount), note
     )
 
 
@@ -147,7 +150,9 @@ def test_the_api_refuses_amounts_that_are_not_money(
     body = {"allocations": [{"request_id": str(request.id), "amount": amount}]}
     assert owner.post(f"{base}/review/{transfer.id}/confirm", json=body).status_code == 422
     paid(world, transfer, request, "15.000")
-    answer = owner.post(f"{base}/payment-requests/{request.id}/refunds", json={"amount": amount})
+    answer = owner.post(
+        f"{base}/payment-requests/{request.id}/refunds", json={"id": str(uuid.uuid4()), "amount": amount}
+    )
     assert answer.status_code == 422
     assert_money_is_sound(world.id)
 
@@ -175,6 +180,66 @@ def test_refunds_never_exceed_what_was_paid(make: Factory) -> None:
     run(refund(world, request, "5.000"))
     assert summary(world, request).status == "refunded"
     assert code_of(undo(world, allocation)) == "refund_depends_on_allocation"
+    assert_money_is_sound(world.id)
+
+
+def test_the_same_refund_sent_again_is_one_record(client: TestClient, make: Factory) -> None:
+    world = World(make)
+    request = world.request()
+    paid(world, world.transfer(), request, "15.000")
+    owner = make.caller(client, make.member(world.organisation))
+    path = f"/organisations/{world.id}/payment-requests/{request.id}/refunds"
+    body = {"id": str(uuid.uuid4()), "amount": "15.000", "note": " Cash "}
+    first, again = owner.post(path, json=body), owner.post(path, json=body)
+    # The second one is answered although nothing is left to refund.
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert first.json() == again.json()
+    assert first.json()["id"] == body["id"]
+    assert summary(world, request).paid == 0
+    assert owner.post(path, json={"amount": "1.000"}).status_code == 422
+    assert_money_is_sound(world.id)
+
+
+@pytest.mark.parametrize("difference", ["amount", "note", "request", "organisation"])
+def test_a_refund_id_cannot_be_used_for_something_else(make: Factory, difference: str) -> None:
+    world, other = World(make), World(make)
+    request = world.request()
+    paid(world, world.transfer(), request, "15.000")
+    refund_id = uuid.uuid4()
+    run(refund(world, request, "5.000", refund_id))
+    where = other if difference == "organisation" else world
+    target = request
+    if difference in ("request", "organisation"):
+        target = where.request()
+        paid(where, where.transfer(), target, "15.000")
+    amount = "4.000" if difference == "amount" else "5.000"
+    action = refund(where, target, amount, refund_id, "Cash" if difference == "note" else "")
+    assert code_of(action) == "refund_id_used"
+    assert_money_is_sound(world.id)
+    assert_money_is_sound(other.id)
+
+
+def test_many_clicks_on_one_refund_form_record_one_refund(make: Factory) -> None:
+    world = World(make)
+    request = world.request()
+    paid(world, world.transfer(), request, "15.000")
+    form = refund(world, request, "4.000", uuid.uuid4())
+    outcomes = together([form] * 10)
+    assert {o.name for o in outcomes} == {"ok"}
+    assert summary(world, request).paid == D("11.000")
+    assert_money_is_sound(world.id)
+
+
+def test_one_refund_id_for_two_payments_at_once_is_an_answer_and_not_an_error(make: Factory) -> None:
+    world = World(make)
+    first_request, second_request = world.request(), world.request()
+    for request in (first_request, second_request):
+        paid(world, world.transfer(), request, "15.000")
+    refund_id = uuid.uuid4()
+    first, second = overlap(
+        refund(world, first_request, "4.000", refund_id), refund(world, second_request, "4.000", refund_id)
+    )
+    assert (first.name, second.name) == ("ok", "refund_id_used")
     assert_money_is_sound(world.id)
 
 
