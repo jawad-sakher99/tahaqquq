@@ -111,7 +111,7 @@ resource "helm_release" "dex" {
   chart       = "dex"
   version     = "0.26.0"
   max_history = 5
-  timeout     = 600
+  timeout     = 1800
 
   values = [yamlencode({
     configSecret = { create = false, name = kubernetes_secret_v1.dex.metadata[0].name }
@@ -158,7 +158,7 @@ resource "helm_release" "oauth2_proxy" {
   chart       = "oauth2-proxy"
   version     = "10.7.4"
   max_history = 5
-  timeout     = 600
+  timeout     = 1800
 
   values = [yamlencode({
     config = {

@@ -28,6 +28,8 @@ resource "helm_release" "local_services" {
   chart       = "${local.infra}/helm/local-services"
   description = "Chart ${local.chart_hash["local-services"]}"
   max_history = 5
+  # Includes the first download of the images, like the other charts.
+  timeout = 1800
 
   values = [yamlencode({
     existingSecret = kubernetes_secret_v1.app.metadata[0].name
