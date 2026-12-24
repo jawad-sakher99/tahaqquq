@@ -11,6 +11,8 @@ export interface Transaction {
   note: string;
   bank_reference: string | null;
   dismissed_at: string | null;
+  /** Another file held a transfer of the same day and amount with the same note or sender. */
+  may_repeat: boolean;
 }
 
 export interface Reason {

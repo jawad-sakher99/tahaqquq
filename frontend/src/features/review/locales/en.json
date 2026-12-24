@@ -147,7 +147,8 @@
     "tooMuch": "This is more than the {{amount}} this payer has paid. Enter a smaller amount.",
     "note": "Note (optional)",
     "noteHint": "For example why, or the bank reference of the refund.",
-    "submit": "Record refund"
+    "submit": "Record refund",
+    "noteRefused": "The personal data of this collection was deleted, and a note could name the payer. Empty the note, then record the refund again."
   },
   "errors": {
     "changed": "This transfer or payer changed in the meantime. Someone else may have handled it. The list is up to date again.",
@@ -159,6 +160,12 @@
     "already_reversed": "This confirmation was already undone.",
     "refund_depends_on_allocation": "A refund was recorded for this money, so the confirmation cannot be undone.",
     "refund_exceeds_paid": "The refund is more than what this payer has paid. Enter a smaller amount.",
-    "invalid_cursor": "The list changed. Try again to load it from the top."
+    "invalid_cursor": "The list changed. Try again to load it from the top.",
+    "refund_id_used": "A refund from this form is already recorded, with another amount or note. Check the list above. To record one more, close this form and open it again.",
+    "personal_data_deleted": "The personal data of this collection was deleted, so it takes no more transfers."
+  },
+  "mayRepeat": {
+    "title": "You may have imported this transfer before",
+    "body": "Another file held a transfer of the same day and amount, with the same note or sender. Check in your bank account that there are two transfers before you confirm, so the money is not counted twice."
   }
 }

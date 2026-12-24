@@ -27,6 +27,15 @@ Four rules hold everywhere:
 
 The app is in English and Arabic, with a full right-to-left layout.
 
+## Screens
+
+| | |
+|---|---|
+| ![The overview says who still owes money and what needs attention](docs/images/overview.png) | ![A transfer next to the payment it may belong to, with the reasons](docs/images/review.png) |
+| ![The reconciliation report explains every dinar of the statement](docs/images/reconciliation.png) | <img src="docs/images/payer-arabic-phone.png" alt="The payer's page on a phone, in Arabic" width="260"> |
+
+All names and amounts are invented. There are more pictures in [docs/images](docs/images), also of the dark theme.
+
 ## Architecture
 
 ```mermaid
@@ -77,8 +86,9 @@ right answer for every row.
 ## Limits
 
 - It believes the uploaded file. A treasurer who uploads an invented statement can make payments look paid, and the audit log shows who did it.
-- A transfer that is returned after its confirmation stays confirmed until a person undoes it.
-- The same transfer in two files with different columns is stored twice. The preview warns about it.
+- A transfer that is returned after its confirmation stays confirmed until a person undoes it. The overview warns when the returned row holds
+  the payer's code.
+- The same transfer in two files with different columns is stored twice. The preview and the review screen warn about it.
 - Bank statements differ. The layouts tried so far are synthetic, not exports of real banks.
 - The Kubernetes setup is for a local k3d cluster. It is not running anywhere in production.
 
@@ -88,6 +98,7 @@ The security limits are in [docs/SECURITY.md](docs/SECURITY.md).
 
 | Document | For |
 |---|---|
+| [Browser tests](e2e/README.md) | Walking through the whole app in a real browser, in both languages |
 | [Integration](docs/INTEGRATION.md) | Creating payment requests from another system and receiving webhooks |
 | [Security](docs/SECURITY.md) | Threat model, evidence and known limits |
 | [Runbook](docs/RUNBOOK.md) | Alerts, backup, restore and the local cluster |

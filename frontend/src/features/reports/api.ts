@@ -21,6 +21,8 @@ export interface Dashboard {
   claimed: number;
   owing_count: number;
   owing: RequestSummary[];
+  /** Paid, but a transfer that went out later holds the code and no refund is recorded for it. First 5. */
+  maybe_returned: { count: number; items: RequestSummary[] };
   collections: (Totals & { id: string; title: string; status: CollectionStatus })[];
   review: { suggested: number; unmatched: number };
   last_import: {

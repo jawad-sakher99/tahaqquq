@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useMutation } from "@/lib/useMutation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/lib/api";
@@ -90,50 +91,54 @@ export function useReviewActions(
         },
     );
 
-  const decide = useMutation({
-    // Without a connection, fail at once. A decision must not be sent later behind the user's back.
-    networkMode: "always",
-    mutationFn: async ({ decision, transaction }: Action): Promise<string[]> => {
-      const path = `${root}/review/${transaction.id}/${decision.kind}`;
-      if (decision.kind === "confirm") {
-        const { allocations } = decision;
-        const result = await api<{ allocation_ids: string[] }>(path, {
-          method: "POST",
-          body: { allocations },
+  const decide = useMutation(
+    {
+      // Without a connection, fail at once. A decision must not be sent later behind the user's back.
+      networkMode: "always",
+      mutationFn: async ({ decision, transaction }: Action): Promise<string[]> => {
+        const path = `${root}/review/${transaction.id}/${decision.kind}`;
+        if (decision.kind === "confirm") {
+          const { allocations } = decision;
+          const result = await api<{ allocation_ids: string[] }>(path, {
+            method: "POST",
+            body: { allocations },
+          });
+          return result.allocation_ids;
+        }
+        const body = decision.kind === "reject" ? { request_ids: decision.requestIds } : undefined;
+        await api<undefined>(path, { method: "POST", body });
+        return [];
+      },
+      onSuccess: (allocationIds, action) => {
+        const { decision, transaction, from } = action;
+        forget(action);
+        const amount =
+          decision.kind === "confirm"
+            ? fromFils(decision.allocations.reduce((sum, share) => sum + (toFils(share.amount) ?? 0), 0))
+            : transaction.remaining;
+        setOutcome({
+          text: t(`outcome.${decision.kind}`, names(transaction, amount)),
+          failed: false,
+          undo:
+            decision.kind === "reject"
+              ? null
+              : { kind: decision.kind, allocationIds, transaction, from, amount },
         });
-        return result.allocation_ids;
-      }
-      const body = decision.kind === "reject" ? { request_ids: decision.requestIds } : undefined;
-      await api<undefined>(path, { method: "POST", body });
-      return [];
+      },
+      onError: (error, { transaction }) =>
+        setOutcome({
+          text: t("outcome.failed", { ...names(transaction), reason: explain(error) }),
+          failed: true,
+          undo: null,
+        }),
+      onSettled: (_ids, _error, { transaction }) => {
+        show(transaction.id);
+        void refresh();
+      },
+      // The next transfer can be decided while this one is saved, but nobody decides twice about the same one.
     },
-    onSuccess: (allocationIds, action) => {
-      const { decision, transaction, from } = action;
-      forget(action);
-      const amount =
-        decision.kind === "confirm"
-          ? fromFils(decision.allocations.reduce((sum, share) => sum + (toFils(share.amount) ?? 0), 0))
-          : transaction.remaining;
-      setOutcome({
-        text: t(`outcome.${decision.kind}`, names(transaction, amount)),
-        failed: false,
-        undo:
-          decision.kind === "reject"
-            ? null
-            : { kind: decision.kind, allocationIds, transaction, from, amount },
-      });
-    },
-    onError: (error, { transaction }) =>
-      setOutcome({
-        text: t("outcome.failed", { ...names(transaction), reason: explain(error) }),
-        failed: true,
-        undo: null,
-      }),
-    onSettled: (_ids, _error, { transaction }) => {
-      show(transaction.id);
-      void refresh();
-    },
-  });
+    ({ transaction }) => transaction.id,
+  );
 
   const undo = useMutation({
     networkMode: "always",
@@ -175,9 +180,11 @@ export function useReviewActions(
     hidden,
     outcome,
     busy,
+    /** False when this transfer is already being decided. */
     decide: (action: Action, leavesList: boolean) => {
+      if (!decide.mutate(action)) return false;
       if (leavesList) setHidden((current) => new Set(current).add(action.transaction.id));
-      decide.mutate(action);
+      return true;
     },
     undoLast: () => {
       if (outcome?.undo && !busy) undo.mutate(outcome.undo);

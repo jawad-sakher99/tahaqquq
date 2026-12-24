@@ -1,7 +1,8 @@
 """Every change to who gets the money of a bank row: confirm, split, reject, dismiss, undo, refund records.
 
 Everyone who changes money takes locks in this order, so nobody waits in a circle:
-the organisation's matching lock (only the matching job), transactions by id, payment requests by id, the audit chain.
+the organisation's matching lock (only the matching job), the organisation, collections by id, transactions by id,
+payment requests by id, the audit chain.
 Amounts are read after the locks are held. The database triggers repeat the checks as the last guard.
 """
 
@@ -13,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 import psycopg
-from sqlalchemy import ColumnElement, case, func, select, update
+from sqlalchemy import ColumnElement, case, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from app.core.errors import AppError, not_found
 from app.core.money import format_money
 from app.core.permissions import Permission
 from app.jobs.queue import enqueue
-from app.models import Allocation, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
+from app.models import Allocation, Collection, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
 from app.services.organisations import hold_permission
 from app.services.status import ZERO, balances
@@ -44,10 +45,20 @@ def _already_allocated() -> AppError:
     return AppError(409, "already_allocated", "This transfer is already confirmed. Undo that first.")
 
 
+def _personal_data_deleted() -> AppError:
+    return AppError(409, "personal_data_deleted", "The personal data of this collection was deleted.")
+
+
+def _refund_id_used() -> AppError:
+    return AppError(409, "refund_id_used", "This id already belongs to another refund record.")
+
+
 _GUARD_ERRORS = {
     "allocation_total": _exceeds_transaction,
     "allocation_direction": _not_incoming,
     "allocation_organisation": not_found,
+    # Two requests at the same moment with one id for different payments. The same payment waits at its lock.
+    "pk_refund_records": _refund_id_used,
 }
 
 
@@ -56,11 +67,7 @@ class PaymentChange:
     """One change to a request's paid amount, with its audit event."""
 
     request_id: uuid.UUID
-    action: str
-    target_type: str
-    target_id: uuid.UUID
-    before: dict[str, Any] | None = None
-    after: dict[str, Any] | None = None
+    event: audit.Entry
 
 
 def save_payment_changes(
@@ -82,17 +89,7 @@ def save_payment_changes(
         raise
     request_matching(session, organisation_id)
     emit_payment_changed(session, organisation_id, {change.request_id for change in changes})
-    for change in changes:
-        audit.record(
-            session,
-            organisation_id=organisation_id,
-            actor_id=actor_id,
-            action=change.action,
-            target_type=change.target_type,
-            target_id=change.target_id,
-            before=change.before,
-            after=change.after,
-        )
+    audit.record_many(session, organisation_id, actor_id, [change.event for change in changes])
 
 
 def request_matching(session: Session, organisation_id: uuid.UUID) -> None:
@@ -124,6 +121,30 @@ def allocated_amount() -> ColumnElement[Decimal]:
         .scalar_subquery(),
         ZERO,
     )
+
+
+def lock_collections(
+    session: Session, organisation_id: uuid.UUID, request_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, Collection]:
+    """Keeps the collections of these requests from closing or losing their personal data until the commit.
+
+    A shared lock, so confirmations do not wait for each other. Take it before any transaction.
+    """
+    of_requests = select(PaymentRequest.collection_id).where(
+        PaymentRequest.organisation_id == organisation_id, PaymentRequest.id.in_(set(request_ids))
+    )
+    collections = session.scalars(
+        select(Collection)
+        .where(Collection.organisation_id == organisation_id, Collection.id.in_(of_requests))
+        .order_by(Collection.id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    return {collection.id: collection for collection in collections}
+
+
+def _is_deleted(collections: dict[uuid.UUID, Collection]) -> bool:
+    return any(collection.personal_data_deleted_at for collection in collections.values())
 
 
 def lock_requests(
@@ -161,6 +182,19 @@ def _lock_transaction(
     return transaction, transaction.amount - allocated
 
 
+def _has_active_pair(
+    session: Session, organisation_id: uuid.UUID, transaction_id: uuid.UUID, request_ids: set[uuid.UUID]
+) -> bool:
+    """Whether one of the requests has money of this transaction. Lock the transaction first."""
+    pair = exists().where(
+        Allocation.organisation_id == organisation_id,
+        Allocation.transaction_id == transaction_id,
+        Allocation.request_id.in_(request_ids),
+        Allocation.reversed_at.is_(None),
+    )
+    return bool(session.scalar(select(pair)))
+
+
 def _request_balance(
     session: Session, organisation_id: uuid.UUID, request_id: uuid.UUID
 ) -> tuple[Decimal, Decimal]:
@@ -195,7 +229,9 @@ def add_allocations(
     ]
     session.add_all(allocations)
     changes = [
-        PaymentChange(a.request_id, "allocation.created", "allocation", a.id, after=_allocation_facts(a))
+        PaymentChange(
+            a.request_id, audit.Entry("allocation.created", "allocation", a.id, after=_allocation_facts(a))
+        )
         for a in allocations
     ]
     save_payment_changes(session, organisation_id, actor_id, changes)
@@ -220,12 +256,17 @@ def confirm(
 ) -> list[uuid.UUID]:
     """A person gives the transfer to one request, or splits it. All shares are saved or none.
 
-    A person may also pay a cancelled, closed or already paid request: the money did arrive.
+    A person may also pay a cancelled, closed or already paid request: the money did arrive. Only a collection
+    whose personal data was deleted takes nothing more.
     """
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     request_ids = {request_id for request_id, _ in shares}
     if len(request_ids) != len(shares):
         raise AppError(422, "duplicate_request", "The same payment is in the list twice.")
+    collections = lock_collections(session, organisation_id, request_ids)
+    if _is_deleted(collections):
+        # The transfer would bring a name back to a collection whose names were deleted for good.
+        raise _personal_data_deleted()
     transaction, remaining = _lock_transaction(session, organisation_id, transaction_id)
     if transaction.direction != "in":
         raise _not_incoming()
@@ -234,17 +275,7 @@ def confirm(
     if lock_requests(session, organisation_id, request_ids) != request_ids:
         raise not_found()
     # Refusing a second share for the same pair stops a double click from counting an instalment twice.
-    repeated = session.scalar(
-        select(Allocation.id)
-        .where(
-            Allocation.organisation_id == organisation_id,
-            Allocation.transaction_id == transaction_id,
-            Allocation.request_id.in_(request_ids),
-            Allocation.reversed_at.is_(None),
-        )
-        .limit(1)
-    )
-    if remaining <= 0 or repeated:
+    if remaining <= 0 or _has_active_pair(session, organisation_id, transaction_id, request_ids):
         raise _already_allocated()
     remaining -= sum((amount for _, amount in shares), ZERO)
     if remaining < 0:
@@ -326,11 +357,13 @@ def reverse(
     changes = [
         PaymentChange(
             allocation.request_id,
-            "allocation.reversed",
-            "allocation",
-            allocation.id,
-            before={**facts, "reversed": False},
-            after={**facts, "reversed": True},
+            audit.Entry(
+                "allocation.reversed",
+                "allocation",
+                allocation.id,
+                before={**facts, "reversed": False},
+                after={**facts, "reversed": True},
+            ),
         )
     ]
     save_payment_changes(session, organisation_id, actor_id, changes)
@@ -344,18 +377,37 @@ def record_refund(
     organisation_id: uuid.UUID,
     actor_id: uuid.UUID,
     request_id: uuid.UUID,
+    refund_id: uuid.UUID,
     amount: Decimal,
     note: str,
 ) -> RefundRecord:
-    """Notes that the organiser returned money outside Tahaqquq, never more than what was paid."""
+    """Notes that the organiser returned money outside Tahaqquq, never more than what was paid.
+
+    The form makes the id, so a second click or a repeated request returns the first record and adds nothing.
+    """
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
+    deleted = _is_deleted(lock_collections(session, organisation_id, [request_id]))
     if not lock_requests(session, organisation_id, [request_id]):
         raise not_found()
+    # After the lock, so that the second of two clicks sees what the first one saved.
+    known = session.get(RefundRecord, refund_id)
+    if known is not None:
+        # Deleting personal data empties the note, so it can no longer be compared.
+        same_note = deleted or known.note == note
+        if not same_note or (known.organisation_id, known.request_id, known.amount) != (
+            organisation_id,
+            request_id,
+            amount,
+        ):
+            raise _refund_id_used()
+        return known
+    if deleted and note:
+        raise _personal_data_deleted()  # the note can name the payer; without one the refund is still recorded
     allocated, refunded = _request_balance(session, organisation_id, request_id)
     if amount > allocated - refunded:
         raise AppError(409, "refund_exceeds_paid", "The refund is more than what was paid.")
     refund = RefundRecord(
-        id=uuid.uuid4(),
+        id=refund_id,
         organisation_id=organisation_id,
         request_id=request_id,
         amount=amount,
@@ -368,7 +420,7 @@ def record_refund(
         session,
         organisation_id,
         actor_id,
-        [PaymentChange(request_id, "refund.recorded", "refund_record", refund.id, after=facts)],
+        [PaymentChange(request_id, audit.Entry("refund.recorded", "refund_record", refund.id, after=facts))],
     )
     session.commit()
     return refund
@@ -384,6 +436,9 @@ def reject(
     """Remembers that these requests do not belong to the transfer. Rejecting twice is fine."""
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     _lock_transaction(session, organisation_id, transaction_id)
+    if _has_active_pair(session, organisation_id, transaction_id, request_ids):
+        # Someone or the matching job was faster. Success here would hide that the money still counts.
+        raise _already_allocated()
     suggestions = session.scalars(
         select(MatchSuggestion)
         .where(
@@ -409,20 +464,20 @@ def reject(
     for suggestion in rejected:
         suggestion.status = "rejected"
     request_matching(session, organisation_id)
-    for suggestion in rejected:
-        audit.record(
-            session,
-            organisation_id=organisation_id,
-            actor_id=actor_id,
-            action="suggestion.rejected",
-            target_type="match_suggestion",
-            target_id=suggestion.id,
+    events = [
+        audit.Entry(
+            "suggestion.rejected",
+            "match_suggestion",
+            suggestion.id,
             after={
                 "transaction_id": str(transaction_id),
                 "request_id": str(suggestion.request_id),
                 "rule": suggestion.rule,
             },
         )
+        for suggestion in rejected
+    ]
+    audit.record_many(session, organisation_id, actor_id, events)
     session.commit()
 
 

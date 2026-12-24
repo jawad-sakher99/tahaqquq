@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 from app.core.db import get_sessionmaker
 from app.models import EmailToken, IdempotencyKey, Job, RateLimit, WebhookDelivery
 from app.services.demo import schedule_reset
+from app.services.retention import empty_unneeded_texts
 
 logger = logging.getLogger(__name__)
 
@@ -41,5 +42,6 @@ def clean_up() -> None:
         session.execute(
             delete(IdempotencyKey).where(IdempotencyKey.created_at < func.now() - KEEP_IDEMPOTENCY_KEYS)
         )
+        empty_unneeded_texts(session)
         schedule_reset(session)
     logger.info("clean-up done")

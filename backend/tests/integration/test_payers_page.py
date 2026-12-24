@@ -197,7 +197,7 @@ def test_the_money_on_the_page_comes_from_the_bank_only(
     pay("20.000")
     shown = page.get().json()
     assert (shown["status"], shown["paid"], shown["remaining"]) == ("overpaid", "20.000", "0.000")
-    refund = {"amount": "20.000", "note": "private note"}
+    refund = {"id": str(uuid.uuid4()), "amount": "20.000", "note": "private note"}
     response = owner.post(
         f"/organisations/{organisation.id}/payment-requests/{page.request.id}/refunds", json=refund
     )
@@ -225,6 +225,7 @@ def test_the_page_says_whether_the_collection_is_open(
     assert page.get().json()["is_open"] is expected
 
 
+@pytest.mark.usefixtures("frozen_limits")
 def test_every_answer_stays_out_of_search_engines_caches_and_referrers(page: Page, db: Session) -> None:
     wrong = page.client.get(f"/api/public/payments/{uuid.uuid4()}")
     answers = [page.get(), page.claim(), wrong]

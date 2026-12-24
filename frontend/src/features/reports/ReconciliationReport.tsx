@@ -173,10 +173,10 @@ function Statement({ report }: { report: Reconciliation }) {
           <dd>
             <Amount value={report.outgoing.amount} />
           </dd>
+          <dd className="text-ink-soft w-full text-sm">
+            {t("statement.transfers", { count: report.outgoing.count })}. {t("statement.outgoingNote")}
+          </dd>
         </div>
-        <dd className="text-ink-soft text-sm">
-          {t("statement.transfers", { count: report.outgoing.count })}. {t("statement.outgoingNote")}
-        </dd>
       </dl>
     </div>
   );

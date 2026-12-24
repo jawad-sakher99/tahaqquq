@@ -5,6 +5,7 @@ import { Amount } from "@/components/Amount";
 import { buttonClass } from "@/components/Button";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Loading } from "@/components/Loading";
+import { Notice } from "@/components/Notice";
 import { PageTitle } from "@/components/PageTitle";
 import { StatusBadge } from "@/components/StatusBadge";
 import { isPositive, useDashboard, type Dashboard } from "@/features/reports/api";
@@ -27,6 +28,7 @@ export function DashboardPage() {
   return (
     <div className="grid gap-10">
       {hasRequests ? <Answer data={data} /> : <NothingYet />}
+      {data.maybe_returned.count > 0 && can("review") && <MaybeReturned {...data.maybe_returned} />}
       {starting && can("manage_collections") && <GettingStarted data={data} />}
       <NeedsYou data={data} hasRequests={hasRequests} />
       {hasRequests && (
@@ -72,6 +74,33 @@ function Answer({ data }: { data: Dashboard }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Money that the page counts as paid and that may have left the account again. Only a person can tell. */
+function MaybeReturned({ count, items }: Dashboard["maybe_returned"]) {
+  const { t } = useTranslation("dashboard");
+  const { id } = useOrganisation();
+  return (
+    <Notice tone="warning">
+      <h2 className="text-xl">{t("returned.title", { count })}</h2>
+      <p className="mt-1 max-w-prose">{t("returned.body")}</p>
+      <ul className="mt-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <Link
+              to={`/app/${id}/collections/${item.collection_id}?q=${encodeURIComponent(item.reference)}`}
+              className="inline-flex min-h-11 flex-wrap items-center gap-x-3 underline underline-offset-4"
+            >
+              <bdi className="font-semibold break-words">{item.payer_name}</bdi>
+              <bdi className="break-words">{item.collection_title}</bdi>
+              <Amount value={item.paid} currency />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {count > items.length && <p>{t("returned.more", { count: count - items.length })}</p>}
+    </Notice>
   );
 }
 
@@ -128,7 +157,7 @@ function NeedsYou({ data, hasRequests }: { data: Dashboard; hasRequests: boolean
   ].filter((task) => task.shown);
 
   if (tasks.length === 0) {
-    return hasRequests && last !== null ? (
+    return hasRequests && last !== null && data.maybe_returned.count === 0 ? (
       <p className="text-matched font-medium">{t("needs.nothing")}</p>
     ) : null;
   }

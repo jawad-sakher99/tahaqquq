@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { recall, remember } from "@/lib/storage";
 
 /** `code` is the physical key, so the same key works with an Arabic layout. `cap` is what a Latin keyboard shows. */
 export const SHORTCUTS = [
@@ -60,9 +61,9 @@ const STORAGE_KEY = "review-shortcuts";
 
 /** Single-key shortcuts can disturb speech input, so they can be switched off (WCAG 2.1.4). */
 export function useShortcutSetting() {
-  const [enabled, setEnabled] = useState(() => localStorage.getItem(STORAGE_KEY) !== "off");
+  const [enabled, setEnabled] = useState(() => recall(STORAGE_KEY) !== "off");
   const change = (on: boolean) => {
-    localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
+    remember(STORAGE_KEY, on ? "on" : "off");
     setEnabled(on);
   };
   return [enabled, change] as const;
