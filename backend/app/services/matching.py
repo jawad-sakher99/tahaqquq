@@ -45,6 +45,7 @@ from app.services.allocations import (
     MATCH_JOB,
     add_allocations,
     allocated_amount,
+    lock_collections,
     lock_requests,
     request_matching,
 )
@@ -139,6 +140,13 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
     if not affected:
         return
 
+    # Before the transactions, like everyone else. From here nobody can switch automatic confirmation off, close one
+    # of these collections or delete the organisation until this run has saved.
+    still_automatic = _auto_confirm(session, organisation_id, lock=True)
+    if still_automatic is None:
+        return
+    paid_requests = {request_id for request_id, _ in confirmations.values()}
+    lock_collections(session, organisation_id, paid_requests)
     session.execute(
         select(Transaction.id)
         .where(Transaction.organisation_id == organisation_id, _in(Transaction.id, affected))
@@ -148,10 +156,8 @@ def match_transactions(session: Session, payload: dict[str, Any]) -> None:
     now_open = _open_transactions(session, organisation_id, affected)
     unchanged = {t for t in affected if now_open.get(t) == transactions.get(t)}
 
-    paid_requests = {request_id for request_id, _ in confirmations.values()}
     lock_requests(session, organisation_id, paid_requests)
     now_requests = _requests(session, organisation_id, paid_requests)
-    still_automatic = _auto_confirm(session, organisation_id)
     confirmed: dict[uuid.UUID, tuple[uuid.UUID, _Suggestion]] = {}
     for transaction_id, (request_id, suggestion) in confirmations.items():
         # Popped, so a second transaction for the same request in this run is not confirmed on the old balance.
@@ -228,8 +234,9 @@ def _set_aside_codes(
     return returned, dismissed
 
 
-def _auto_confirm(session: Session, organisation_id: uuid.UUID) -> bool | None:
-    return session.scalar(select(Organisation.auto_confirm).where(Organisation.id == organisation_id))
+def _auto_confirm(session: Session, organisation_id: uuid.UUID, *, lock: bool = False) -> bool | None:
+    query = select(Organisation.auto_confirm).where(Organisation.id == organisation_id)
+    return session.scalar(query.with_for_update(read=True, key_share=True) if lock else query)
 
 
 def _in(column: InstrumentedAttribute[uuid.UUID], ids: Iterable[uuid.UUID] | None) -> ColumnElement[bool]:

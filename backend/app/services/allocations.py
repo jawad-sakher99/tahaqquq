@@ -1,7 +1,8 @@
 """Every change to who gets the money of a bank row: confirm, split, reject, dismiss, undo, refund records.
 
 Everyone who changes money takes locks in this order, so nobody waits in a circle:
-the organisation's matching lock (only the matching job), transactions by id, payment requests by id, the audit chain.
+the organisation's matching lock (only the matching job), the organisation, collections by id, transactions by id,
+payment requests by id, the audit chain.
 Amounts are read after the locks are held. The database triggers repeat the checks as the last guard.
 """
 
@@ -13,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 import psycopg
-from sqlalchemy import ColumnElement, case, func, select, update
+from sqlalchemy import ColumnElement, case, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from app.core.errors import AppError, not_found
 from app.core.money import format_money
 from app.core.permissions import Permission
 from app.jobs.queue import enqueue
-from app.models import Allocation, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
+from app.models import Allocation, Collection, Job, MatchSuggestion, PaymentRequest, RefundRecord, Transaction
 from app.services import audit
 from app.services.organisations import hold_permission
 from app.services.status import ZERO, balances
@@ -126,6 +127,26 @@ def allocated_amount() -> ColumnElement[Decimal]:
     )
 
 
+def lock_collections(
+    session: Session, organisation_id: uuid.UUID, request_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, Collection]:
+    """Keeps the collections of these requests from closing or losing their personal data until the commit.
+
+    A shared lock, so confirmations do not wait for each other. Take it before any transaction.
+    """
+    of_requests = select(PaymentRequest.collection_id).where(
+        PaymentRequest.organisation_id == organisation_id, PaymentRequest.id.in_(set(request_ids))
+    )
+    collections = session.scalars(
+        select(Collection)
+        .where(Collection.organisation_id == organisation_id, Collection.id.in_(of_requests))
+        .order_by(Collection.id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    return {collection.id: collection for collection in collections}
+
+
 def lock_requests(
     session: Session, organisation_id: uuid.UUID, request_ids: Iterable[uuid.UUID]
 ) -> set[uuid.UUID]:
@@ -159,6 +180,19 @@ def _lock_transaction(
     # A separate query: one that waited for the lock would still use the sum from before the wait.
     allocated = session.scalar(select(allocated_amount()).where(Transaction.id == transaction_id)) or ZERO
     return transaction, transaction.amount - allocated
+
+
+def _has_active_pair(
+    session: Session, organisation_id: uuid.UUID, transaction_id: uuid.UUID, request_ids: set[uuid.UUID]
+) -> bool:
+    """Whether one of the requests has money of this transaction. Lock the transaction first."""
+    pair = exists().where(
+        Allocation.organisation_id == organisation_id,
+        Allocation.transaction_id == transaction_id,
+        Allocation.request_id.in_(request_ids),
+        Allocation.reversed_at.is_(None),
+    )
+    return bool(session.scalar(select(pair)))
 
 
 def _request_balance(
@@ -220,12 +254,17 @@ def confirm(
 ) -> list[uuid.UUID]:
     """A person gives the transfer to one request, or splits it. All shares are saved or none.
 
-    A person may also pay a cancelled, closed or already paid request: the money did arrive.
+    A person may also pay a cancelled, closed or already paid request: the money did arrive. Only a collection
+    whose personal data was deleted takes nothing more.
     """
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     request_ids = {request_id for request_id, _ in shares}
     if len(request_ids) != len(shares):
         raise AppError(422, "duplicate_request", "The same payment is in the list twice.")
+    collections = lock_collections(session, organisation_id, request_ids)
+    if any(collection.personal_data_deleted_at for collection in collections.values()):
+        # The transfer would bring a name back to a collection whose names were deleted for good.
+        raise AppError(409, "personal_data_deleted", "The personal data of this collection was deleted.")
     transaction, remaining = _lock_transaction(session, organisation_id, transaction_id)
     if transaction.direction != "in":
         raise _not_incoming()
@@ -234,17 +273,7 @@ def confirm(
     if lock_requests(session, organisation_id, request_ids) != request_ids:
         raise not_found()
     # Refusing a second share for the same pair stops a double click from counting an instalment twice.
-    repeated = session.scalar(
-        select(Allocation.id)
-        .where(
-            Allocation.organisation_id == organisation_id,
-            Allocation.transaction_id == transaction_id,
-            Allocation.request_id.in_(request_ids),
-            Allocation.reversed_at.is_(None),
-        )
-        .limit(1)
-    )
-    if remaining <= 0 or repeated:
+    if remaining <= 0 or _has_active_pair(session, organisation_id, transaction_id, request_ids):
         raise _already_allocated()
     remaining -= sum((amount for _, amount in shares), ZERO)
     if remaining < 0:
@@ -384,6 +413,9 @@ def reject(
     """Remembers that these requests do not belong to the transfer. Rejecting twice is fine."""
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
     _lock_transaction(session, organisation_id, transaction_id)
+    if _has_active_pair(session, organisation_id, transaction_id, request_ids):
+        # Someone or the matching job was faster. Success here would hide that the money still counts.
+        raise _already_allocated()
     suggestions = session.scalars(
         select(MatchSuggestion)
         .where(

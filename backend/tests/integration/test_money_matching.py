@@ -393,11 +393,9 @@ def test_a_transfer_restored_after_the_snapshot_is_seen_by_the_next_run(
     assert world.automatic() == {(transfer.id, request.id)}
 
 
-@pytest.mark.parametrize(
-    "name", sorted(set(SETUPS) - {"the collection is closed", "money goes out with the code"})
-)
+@pytest.mark.parametrize("name", sorted(set(SETUPS) - {"money goes out with the code"}))
 def test_the_job_waits_for_a_person_who_is_about_to_save(make: Factory, run_jobs: Jobs, name: str) -> None:
-    """The person holds the locks first. The two left out take no lock that the job needs, so the job may win."""
+    """The person holds the locks first. The one left out takes no lock that the job needs, so the job may win."""
     world = World(make)
     request = world.request()
     transfer = world.paying(request)
