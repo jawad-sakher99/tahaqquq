@@ -395,7 +395,7 @@ TENANT_ROUTES = [
         f"{_REQUEST}/refunds",
         TREASURER,
         201,
-        _json(amount="5.000", note=f"{CANARY} refund to 0791234567"),
+        _json(id=str(uuid.uuid4()), amount="5.000", note=f"{CANARY} refund to 0791234567"),
         event="refund.recorded",
         use={"request_id": "paid_id"},
     ),

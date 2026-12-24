@@ -292,6 +292,16 @@ def test_another_organisations_record_in_a_body_or_query_is_404(
     assert snapshot(db) == before
 
 
+def test_a_foreign_and_an_unknown_price_option_get_the_same_answer(
+    world: World, client: TestClient, make: Factory
+) -> None:
+    other = World(client, make)
+    url = f"/organisations/{world.organisation.id}/collections/{world.text('collection_id')}/payment-requests"
+    for option_id in (other.text("option_id"), str(uuid.uuid4())):
+        response = world.callers["owner"].post(url, json={**PAYER, "price_option_id": option_id})
+        assert _code(response) == (404, "price_option_unknown")
+
+
 def test_a_split_with_one_foreign_share_saves_no_share(
     world: World, client: TestClient, make: Factory, db: Session
 ) -> None:
