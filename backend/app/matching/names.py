@@ -22,7 +22,7 @@ _SERVANT = {"عبد", "abd", "abdul", "abdel", "abdal"}
 _ARABIC_LETTERS = str.maketrans(
     {
         "ا": "a", "ع": "a", "و": "w", "ي": "y", "ب": "b", "ت": "t", "ث": "t", "ط": "t", "ج": "j", "ح": "h", "ه": "h",
-        "خ": "x", "د": "d", "ذ": "d", "ض": "d", "ر": "r", "ز": "z", "ظ": "z", "س": "s", "ص": "s", "ش": "$", "غ": "g",
+        "خ": "x", "د": "d", "ذ": "ð", "ض": "d", "ر": "r", "ز": "z", "ظ": "z", "س": "s", "ص": "s", "ش": "$", "غ": "g",
         "ف": "f", "ق": "k", "ك": "k", "ل": "l", "م": "m", "ن": "n",
     }
 )  # fmt: skip
@@ -31,11 +31,13 @@ _LATIN_SOUNDS = {
     "q": "k", "c": "k", "p": "b", "v": "f", "x": "ks",
 }  # fmt: skip
 _LATIN_SOUND = re.compile("|".join(_LATIN_SOUNDS))
+_JOINED_ARTICLE = re.compile("(?:[aeiu]l|ال)(?=...)")
 
 
 class Token(NamedTuple):
     text: str
-    skeleton: str
+    # Usually one. Two when the spelling leaves open what was meant.
+    skeletons: tuple[str, ...]
     arabic: bool
 
 
@@ -65,9 +67,11 @@ def name_tokens(name: str) -> tuple[Token, ...]:
 
 def token_keys(token: Token) -> list[str]:
     """Keys to look up similar tokens. A typo in a very short name can be missed, which only costs a hint."""
-    skeleton = token.skeleton
-    shorter = [skeleton[:i] + skeleton[i + 1 :] for i in range(len(skeleton))] if len(skeleton) > 2 else []
-    return list(dict.fromkeys([skeleton, *shorter]))
+    keys = list(token.skeletons)
+    for skeleton in token.skeletons:
+        if len(skeleton) > 2:
+            keys += [skeleton[:i] + skeleton[i + 1 :] for i in range(len(skeleton))]
+    return list(dict.fromkeys(keys))
 
 
 def compare(a: tuple[Token, ...], b: tuple[Token, ...]) -> int:
@@ -75,7 +79,12 @@ def compare(a: tuple[Token, ...], b: tuple[Token, ...]) -> int:
     short, long = sorted((a, b), key=lambda tokens: (len(tokens), tokens))
     if not short:
         return 0
-    pairs = sorted((-token_similarity(x, y), i, j) for i, x in enumerate(short) for j, y in enumerate(long))
+    pairs = sorted(
+        (-alike, i, j)
+        for i, x in enumerate(short)
+        for j, y in enumerate(long)
+        if (alike := token_similarity(x, y))
+    )
     used_short: set[int] = set()
     used_long: set[int] = set()
     total = 0
@@ -95,30 +104,43 @@ def token_similarity(a: Token, b: Token) -> int:
         return 100
     if a.arabic and b.arabic:
         return 85 if min(len(a.text), len(b.text)) > 3 and _one_step_apart(a.text, b.text) else 0
-    if a.skeleton == b.skeleton:
+    return max(_skeleton_similarity(x, y) for x in a.skeletons for y in b.skeletons)
+
+
+def _skeleton_similarity(a: str, b: str) -> int:
+    if a == b:
         # Two consonants are shared by many different names: Eyad, Awad, Odeh.
-        return 95 if len(a.skeleton) > 2 else 80
-    close = min(len(a.skeleton), len(b.skeleton)) > 3 and _one_step_apart(a.skeleton, b.skeleton)
-    return 75 if close else 0
+        return 95 if len(a) > 2 else 80
+    # A shared "al" says nothing, so it does not make a short name long enough for a typo.
+    stem = min(len(a.removeprefix("al")), len(b.removeprefix("al")))
+    return 75 if stem > 3 and _one_step_apart(a, b) else 0
 
 
 def _token(word: str) -> Token:
+    readings = [word]
+    if _JOINED_ARTICLE.match(word):
+        rest = word[2:]
+        # "Alomari" has an article and "Alawneh" does not. Before a vowel nobody can tell, so both are tried.
+        readings = [rest, word] if rest[0] in "aeiouwyاعوي" else [rest]
+    skeletons = [_skeleton(reading) for reading in readings]
+    if "ذ" in word:
+        # Written "th" or "dh": Moath, Muadh.
+        skeletons = [skeleton.replace("ð", sound) for skeleton in skeletons for sound in "dt"]
     arabic = bool(_ARABIC.search(word))
-    if arabic:
+    text = readings[0] if arabic else word
+    return Token(text, tuple(dict.fromkeys(skeletons)), arabic)
+
+
+def _skeleton(word: str) -> str:
+    if _ARABIC.search(word):
         sounds = word.translate(_ARABIC_LETTERS)
-        if len(word) > 4:
-            word = word.removeprefix("ال")
     else:
         sounds = _LATIN_SOUND.sub(lambda match: _LATIN_SOUNDS[match[0]], word)
     # The first vowel stays, as one letter: Omar and عمر are both "amr".
     first = "a" if sounds[0] in "aeiou" else sounds[0]
     skeleton = re.sub(r"(.)\1+", r"\1", first + re.sub("[aeiouwy]", "", sounds[1:]))
-    if len(skeleton) > 3:
-        skeleton = skeleton.removeprefix("al")
-    if len(skeleton) > 1:
-        # Fatima, Fatimah and فاطمة.
-        skeleton = skeleton.removesuffix("h")
-    return Token(word, skeleton, arabic)
+    # Fatima, Fatimah and فاطمة.
+    return skeleton.removesuffix("h") if len(skeleton) > 1 else skeleton
 
 
 def _one_step_apart(a: str, b: str) -> bool:

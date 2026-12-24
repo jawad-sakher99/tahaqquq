@@ -23,6 +23,13 @@ from app.matching.names import similarity
         ("هبة العبادي", "HEBA AL-ABBADI"),
         ("شادي غنيم", "Shadi Ghneim"),
         ("معاذ منصور", "MOATH MANSOUR"),
+        ("معاذ منصور", "Muadh Mansour"),
+        ("رنا العلاونة", "Rana Al-Alawneh"),
+        ("رنا علاونة", "Rana Alawneh"),
+        ("إلياس حداد", "Elyas Haddad"),
+        ("علاءالدين حداد", "Alaaeddin Haddad"),
+        ("علياء منصور", "Alia Mansour"),
+        ("سارة العيسى", "Sara Al-Issa"),
         ("عبد الرحمن حداد", "ABDULRAHMAN HADDAD"),
         ("عبدالرحمن حداد", "Abd Al Rahman Haddad"),
         ("Mohammad Haddad", "MUHAMMED HADAD"),
@@ -39,6 +46,8 @@ def test_one_person_in_two_spellings_is_a_strong_hint(a: str, b: str) -> None:
         ("أحمد الخطيب", "KHALED HADDAD"),
         ("Ahmad Alkhatib", "Rana Obeidat"),
         ("ليث حداد", "زيد النجار"),
+        ("أنس الياسين", "Anas Alyousef"),
+        ("أنس العزام", "Anas Alotoum"),
     ],
 )
 def test_different_people_are_not_similar(a: str, b: str) -> None:

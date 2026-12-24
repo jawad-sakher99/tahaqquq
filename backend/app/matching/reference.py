@@ -9,6 +9,7 @@ check fails. Swapped neighbours are caught too, except 0 with Z, so `new_code` n
 import re
 import secrets
 import unicodedata
+from functools import lru_cache
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 PREFIX = "TQ-"
@@ -57,6 +58,8 @@ def is_valid(code: str) -> bool:
     )
 
 
+# The engine asks several questions about one note in a row, so the last note is remembered.
+@lru_cache(maxsize=1)
 def normalise_note(text: str) -> str:
     """Upper case, digits 0-9, one kind of dash and space, no invisible characters, O as 0, I and L as 1.
 
@@ -78,7 +81,7 @@ def normalise_note(text: str) -> str:
 
 def find_codes(note: str) -> list[str]:
     """Valid codes in canonical form, in order, without repeats. Only whole codes that start with TQ."""
-    return _scan(note)[0]
+    return list(_scan(note)[0])
 
 
 def find_near_codes(note: str) -> list[str]:
@@ -87,7 +90,7 @@ def find_near_codes(note: str) -> list[str]:
     That is a failed check, one character too few or too many, unusual punctuation, or a code glued to other Latin
     letters or digits. The last two may pass the check: they are still only good enough for a suggestion.
     """
-    return _scan(note)[1]
+    return list(_scan(note)[1])
 
 
 def has_unread_code(note: str) -> bool:
@@ -115,7 +118,8 @@ def neighbours(code: str) -> list[str]:
     return [PREFIX + text for text in dict.fromkeys(texts)]
 
 
-def _scan(note: str) -> tuple[list[str], list[str], bool]:
+@lru_cache(maxsize=1)
+def _scan(note: str) -> tuple[tuple[str, ...], tuple[str, ...], bool]:
     """Valid codes, near codes, and whether a word starting with TQ could not be read."""
     text = normalise_note(note)
     codes: list[str] = []
@@ -137,7 +141,7 @@ def _scan(note: str) -> tuple[list[str], list[str], bool]:
             if len(body) >= CODE_LENGTH and not any(n >= CODE_LENGTH - 1 for n in ends):
                 near.append(code)
         position = text.find("TQ", start)
-    return list(dict.fromkeys(codes)), list(dict.fromkeys(near)), unread
+    return tuple(dict.fromkeys(codes)), tuple(dict.fromkeys(near)), unread
 
 
 def _read_body(text: str, start: int) -> tuple[str, dict[int, tuple[int, bool]]]:

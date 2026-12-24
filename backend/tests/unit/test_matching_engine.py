@@ -292,6 +292,14 @@ def test_at_most_five_candidates_are_shown_and_the_real_number_is_told() -> None
     assert {"code": "several_candidates", "count": "8"} in decision.candidates[0].reasons
 
 
+def test_typos_and_names_are_counted_together_without_repeats() -> None:
+    requests = [req(1, A, due=DUE + FILS), *(req(n, code_of(f"0000{n}")) for n in range(2, 9)), req(9, C)]
+    decision = one(tx(f"{typo(A)} {typo(C)}", sender="سارة منصور"), *requests)
+    assert ids(decision)[:2] == [rid(9), rid(1)]
+    assert len(set(ids(decision))) == 5
+    assert {"code": "several_candidates", "count": "9"} in decision.candidates[0].reasons
+
+
 def test_a_name_never_scores_as_high_as_a_mistyped_code() -> None:
     by_name = one(tx(sender="سارة منصور"), req()).candidates[0].score
     by_typo = one(tx(typo(A)), req()).candidates[0].score
