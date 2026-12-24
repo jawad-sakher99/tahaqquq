@@ -6,12 +6,24 @@ test.describe.configure({ timeout: 180_000 });
 
 let stop: (() => Promise<void>) | undefined;
 test.beforeAll(async () => {
-  stop = await startServer({ port: 28111, database: "tahaqquq_e2e_demo", demo: true });
+  stop = await startServer({
+    port: 28111,
+    database: "tahaqquq_e2e_demo",
+    demo: true,
+  });
   // The worker makes the first data after the start. Until then the demo answers that it is being prepared.
   await expect
-    .poll(async () => (await fetch("http://localhost:28111/api/auth/demo", { method: "POST" })).status, {
-      timeout: 20_000,
-    })
+    .poll(
+      async () =>
+        (
+          await fetch("http://localhost:28111/api/auth/demo", {
+            method: "POST",
+          })
+        ).status,
+      {
+        timeout: 20_000,
+      },
+    )
     .toBeLessThan(300);
 });
 test.afterAll(() => stop?.());
@@ -24,7 +36,9 @@ test("a visitor opens the demo without an account and tries the whole flow", asy
   await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByLabel("Password")).toHaveCount(0);
   await page.getByRole("button", { name: "Open the demo" }).click();
-  await expect(page.getByText(/^30\.000 JOD collected/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^30\.000 JOD collected/).first()).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText(banner)).toBeVisible();
 
   await page.getByRole("link", { name: "Statements" }).click();
@@ -39,7 +53,9 @@ test("a visitor opens the demo without an account and tries the whole flow", asy
       .click();
     await page.getByRole("button", { name: "Check the rows" }).click();
     await page.getByRole("button", { name: /^Import \d/ }).click();
-    await expect(page.getByText(/rows? w(as|ere) imported\./)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/rows? w(as|ere) imported\./)).toBeVisible({
+      timeout: 20_000,
+    });
     await page.getByRole("button", { name: "Back to statements" }).click();
   }
   await page.getByRole("link", { name: "Review" }).click();

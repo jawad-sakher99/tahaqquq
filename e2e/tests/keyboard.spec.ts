@@ -109,7 +109,9 @@ test("a review with a split and an undo, a refund, a report and an invitation", 
   await press(page, /^Confirm 7\.500 for 2 payers/);
   await expect(main.getByText(/^Confirmed: 7\.500/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Every transfer has a match or a suggestion" }),
+    page.getByRole("heading", {
+      name: "Every transfer has a match or a suggestion",
+    }),
   ).toBeFocused();
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("u");

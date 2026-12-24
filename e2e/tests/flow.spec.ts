@@ -45,9 +45,11 @@ test("from sign-up to the Excel report", async ({ page, context }) => {
     const list =
       "\uFEFFname,price option,amount\nLina Testwell,Student,\nسلمى تجريبي,,25.000\nAdam Sampleton,,25.000\n" +
       "Omar Placeholder,Student,\nBasel Mockford,,12.500\n";
-    await page
-      .getByLabel("CSV file")
-      .setInputFiles({ name: "payers.csv", mimeType: "text/csv", buffer: Buffer.from(list) });
+    await page.getByLabel("CSV file").setInputFiles({
+      name: "payers.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(list),
+    });
     const download = page.waitForEvent("download");
     await press("Import payers");
     await expect(page.getByText("5 payers were added")).toBeVisible();
@@ -80,9 +82,21 @@ test("from sign-up to the Excel report", async ({ page, context }) => {
       name: "statement.csv",
       mimeType: "text/csv",
       buffer: statement([
-        { note: `fees ${codes["Lina Testwell"]}`, sender: "LINA TESTWELL", amount: "15.000" },
-        { note: `رسوم ${codes["سلمى تجريبي"]}`, sender: "سلمى تجريبي", amount: "20.000" },
-        { note: "for Adam and Omar", sender: "Dana Imaginary", amount: "40.000" },
+        {
+          note: `fees ${codes["Lina Testwell"]}`,
+          sender: "LINA TESTWELL",
+          amount: "15.000",
+        },
+        {
+          note: `رسوم ${codes["سلمى تجريبي"]}`,
+          sender: "سلمى تجريبي",
+          amount: "20.000",
+        },
+        {
+          note: "for Adam and Omar",
+          sender: "Dana Imaginary",
+          amount: "40.000",
+        },
         { note: "tournament", sender: "BASEL MOCKFORD", amount: "12.500" },
         { note: "Printing", sender: "Sample Print Shop", amount: "-7.000" },
       ]),
@@ -91,7 +105,9 @@ test("from sign-up to the Excel report", async ({ page, context }) => {
     await press("Check the rows");
     await expect(page.getByRole("cell", { name: "Money out" })).toBeVisible();
     await press("Import 5 rows");
-    await expect(page.getByText("5 rows were imported.")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("5 rows were imported.")).toBeVisible({
+      timeout: 20_000,
+    });
     await page.getByRole("link", { name: "Go to review" }).click();
   });
 
@@ -101,7 +117,9 @@ test("from sign-up to the Excel report", async ({ page, context }) => {
 
   await test.step("confirm a different amount, undo it and confirm it again", async () => {
     await expect(tab("Suggested")).toHaveText("Suggested2");
-    const list = page.getByRole("navigation", { name: "Transfers in this list" });
+    const list = page.getByRole("navigation", {
+      name: "Transfers in this list",
+    });
     await list.getByRole("button", { name: /سلمى/ }).click();
     await expect(main.getByText("Only 20.000 arrived and 25.000 is due.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeDisabled();

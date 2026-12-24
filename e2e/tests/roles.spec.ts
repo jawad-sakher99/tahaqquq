@@ -7,7 +7,9 @@ for (const role of ["viewer", "treasurer"] as const) {
   test(`a ${role} is invited by email and sees only what the role allows`, async ({ owner, browser }) => {
     test.setTimeout(120_000);
     const { club, lina, adam } = await busyClub(owner.api);
-    await owner.api.send("PATCH", club.url(`/payment-requests/${adam.id}`), { phone: "0790000123" });
+    await owner.api.send("PATCH", club.url(`/payment-requests/${adam.id}`), {
+      phone: "0790000123",
+    });
     const email = newEmail(role);
     await owner.page.goto(club.path("settings"));
     await owner.page.getByLabel("Email").fill(email);
@@ -49,7 +51,12 @@ for (const role of ["viewer", "treasurer"] as const) {
       await page.goto(club.path("settings"));
       await settled(page);
       expect(await actions()).toEqual(["Leave organisation"]);
-      expect(await statusOf("POST", "/api-keys", { name: "x", scopes: ["payment_requests:read"] })).toBe(403);
+      expect(
+        await statusOf("POST", "/api-keys", {
+          name: "x",
+          scopes: ["payment_requests:read"],
+        }),
+      ).toBe(403);
     } else {
       await expect(menu).toHaveText(["Overview", "Collections", "Reports", "Settings"]);
       await page.goto(club.path("dashboard"));
@@ -80,7 +87,11 @@ for (const role of ["viewer", "treasurer"] as const) {
       await page.goto(club.path("settings"));
       await settled(page);
       expect(await actions()).toEqual(["Leave organisation"]);
-      expect(await statusOf("POST", `/payment-requests/${lina.id}/refunds`, { amount: "1.000" })).toBe(403);
+      expect(
+        await statusOf("POST", `/payment-requests/${lina.id}/refunds`, {
+          amount: "1.000",
+        }),
+      ).toBe(403);
       expect(await statusOf("POST", `/collections/${club.collectionId}/close`)).toBe(403);
       expect(await statusOf("GET", "/review/counts")).toBe(403);
     }

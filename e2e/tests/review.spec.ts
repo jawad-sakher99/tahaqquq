@@ -3,14 +3,21 @@ import { Club, expect, test, type Row } from "../support.ts";
 test("a review session with 200 transfers, by keyboard only", async ({ owner }) => {
   test.setTimeout(420_000);
   const { page, api } = owner;
-  const club = await Club.create(api, { name: "Large sample club", autoConfirm: false });
+  const club = await Club.create(api, {
+    name: "Large sample club",
+    autoConfirm: false,
+  });
   const names = Array.from({ length: 200 }, (_, index) => `Payer ${String(index + 1).padStart(3, "0")}`);
   const payers = await club.payers(names.map((name) => [name, "15.000"]));
   // Every tenth sends too little and every tenth forgets the code. The others are exact.
   const kind = (index: number) => (index % 10 === 3 ? "less" : index % 10 === 7 ? "nobody" : "exact");
   const rows = payers.map(({ reference }, index): Row => {
     if (kind(index) === "nobody") return { note: "books", sender: `Stranger ${index}`, amount: "3.250" };
-    return { note: `fees ${reference}`, sender: "X", amount: kind(index) === "less" ? "10.000" : "15.000" };
+    return {
+      note: `fees ${reference}`,
+      sender: "X",
+      amount: kind(index) === "less" ? "10.000" : "15.000",
+    };
   });
   await club.transfers(rows, { suggested: 180, unmatched: 20 });
   await club.payers([["Late Payer", "3.250"]]);

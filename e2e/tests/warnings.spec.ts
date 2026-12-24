@@ -9,13 +9,28 @@ test("a payment that left the account again is named on the overview until a per
     ["Adam Sampleton", "15.000"],
   ]);
   if (!lina || !adam) throw new Error("payers missing");
-  const paid = [lina, adam].map(({ reference }) => ({ date: daysAgo(5), note: reference, amount: "15.000" }));
+  const paid = [lina, adam].map(({ reference }) => ({
+    date: daysAgo(5),
+    note: reference,
+    amount: "15.000",
+  }));
   await club.transfers(paid, {});
-  await club.transfers([{ date: daysAgo(3), note: `returned ${lina.reference}`, amount: "-15.000" }], {});
+  await club.transfers(
+    [
+      {
+        date: daysAgo(3),
+        note: `returned ${lina.reference}`,
+        amount: "-15.000",
+      },
+    ],
+    {},
+  );
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(club.path("dashboard"));
-  const warning = page.getByRole("heading", { name: "1 confirmed payment may have been returned" });
+  const warning = page.getByRole("heading", {
+    name: "1 confirmed payment may have been returned",
+  });
   await expect(warning).toBeVisible();
   await checkPage(page, "overview with a returned payment", "en");
   await page.getByRole("link", { name: /Lina Testwell/ }).click();
@@ -37,7 +52,12 @@ test("a transfer from two files with different columns carries a warning in the 
   const club = await Club.create(api);
   await club.payers([["Lina Testwell", "15.000"]]);
   // Each file gives the row another bank reference, so the app cannot know that it is the same one.
-  const row = { date: daysAgo(4), note: "books", sender: "Dana Imaginary", amount: "7.500" };
+  const row = {
+    date: daysAgo(4),
+    note: "books",
+    sender: "Dana Imaginary",
+    amount: "7.500",
+  };
   await club.transfers([row, { ...row, note: "chairs", sender: "Omar Placeholder" }], { unmatched: 2 });
   await club.transfers([row], { unmatched: 3 });
 

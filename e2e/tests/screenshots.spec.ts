@@ -35,7 +35,11 @@ test.describe("in English", () => {
       name: "statement.csv",
       mimeType: "text/csv",
       buffer: statement([
-        { note: `Workshop ${adam.reference}`, sender: "ADAM SAMPLETON", amount: "25.000" },
+        {
+          note: `Workshop ${adam.reference}`,
+          sender: "ADAM SAMPLETON",
+          amount: "25.000",
+        },
         { note: "رسوم الورشة", sender: "كريم نموذجي", amount: "5.000" },
         { note: "Printing", sender: "Sample Print Shop", amount: "-12.000" },
       ]),

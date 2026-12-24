@@ -102,16 +102,22 @@ test("organisation, collection and payers", async ({ owner: { page, context } })
 });
 
 test("a statement and the sample data", async ({ owner: { page, api } }) => {
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "Double sample club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "Double sample club",
+  });
   await page.goto(`/app/${id}/imports`);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({ name: "a.csv", mimeType: "text/csv", buffer: statement([{ amount: "15.000" }]) });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "a.csv",
+    mimeType: "text/csv",
+    buffer: statement([{ amount: "15.000" }]),
+  });
   await button(page, "Check the rows").click();
   await twice(page, button(page, "Import 1 row"), /start$/);
   await expect(page.getByText("1 row was imported.")).toBeVisible();
 
-  const empty = await api.post<{ id: string }>("/organisations", { name: "Empty club" });
+  const empty = await api.post<{ id: string }>("/organisations", {
+    name: "Empty club",
+  });
   await page.goto(`/app/${empty.id}/dashboard`);
   await twice(page, button(page, "Fill with sample data"), /sample-data$/);
   await expect(page.getByRole("heading", { name: /payments are still owed/ })).toBeVisible();
@@ -181,7 +187,11 @@ test.describe("on a phone too busy to redraw between two clicks", () => {
     await lookAtTransfer(page);
     await clickTwiceAtOnce(button(page, /^Confirm 25\.000/));
     await expect(page.getByText(/^Confirmed: 25\.000/)).toBeVisible();
-    expect(await api.get(club.url("/review/counts"))).toEqual({ suggested: 2, unmatched: 1, dismissed: 0 });
+    expect(await api.get(club.url("/review/counts"))).toEqual({
+      suggested: 2,
+      unmatched: 1,
+      dismissed: 0,
+    });
     expect((await club.history(adam)).allocations).toHaveLength(1);
     await page.waitForLoadState("networkidle");
     await clickTwiceAtOnce(button(page, "Undo"));
@@ -199,7 +209,9 @@ test("the payer's “I have paid”", async ({ owner: { page, api } }) => {
 
 test("settings, members and integrations", async ({ owner: { page, api } }) => {
   test.setTimeout(120_000);
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "Double settings club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "Double settings club",
+  });
   await page.goto(`/app/${id}/settings`);
   await settled(page);
   await page.getByLabel("Organisation name").fill("Renamed club");
@@ -246,7 +258,9 @@ test("a double click at the speed of a hand does not switch something on and off
     await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
     await page.waitForTimeout(700);
   };
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "Switch club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "Switch club",
+  });
   const draft = await api.post<{ id: string }>(`/organisations/${id}/collections`, {
     title: "Draft",
     cliq_alias: "NOT-A-REAL-ALIAS",

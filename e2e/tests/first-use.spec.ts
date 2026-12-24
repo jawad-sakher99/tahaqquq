@@ -1,7 +1,9 @@
 import { expect, settled, test } from "../support.ts";
 
 test("the sample data button fills an empty organisation, once", async ({ owner: { page, api } }) => {
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "New club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "New club",
+  });
   await page.goto(`/app/${id}`);
   await page.getByRole("button", { name: "Fill with sample data" }).click();
   await expect(page.getByRole("button", { name: "Fill with sample data" })).toHaveCount(0);
@@ -19,17 +21,25 @@ test("the sample data button fills an empty organisation, once", async ({ owner:
 
 test("an API key is shown once, works, and stops when it is revoked", async ({ owner, playwright }) => {
   const { page, api } = owner;
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "Connected club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "Connected club",
+  });
   await page.goto(`/app/${id}/integrations`);
   await page.getByLabel("Name of the key").fill("Sample shop");
   await page.getByRole("button", { name: "Create key" }).click();
   const secret = await page.getByLabel("Your new API key").inputValue();
   expect(secret).toMatch(/^tq_/);
 
-  const shop = await playwright.request.newContext({ baseURL: "http://localhost:28110" });
+  const shop = await playwright.request.newContext({
+    baseURL: "http://localhost:28110",
+  });
   const unknown = "/api/v1/payment-requests/00000000-0000-4000-8000-000000000000";
   const status = async () =>
-    (await shop.get(unknown, { headers: { Authorization: `Bearer ${secret}` } })).status();
+    (
+      await shop.get(unknown, {
+        headers: { Authorization: `Bearer ${secret}` },
+      })
+    ).status();
   expect(await status()).toBe(404);
   await page.getByRole("button", { name: "I saved it" }).click();
   await page.reload();
@@ -45,7 +55,9 @@ test("an API key is shown once, works, and stops when it is revoked", async ({ o
 test("a webhook address gets a test, and the page shows what happened to it", async ({
   owner: { page, api },
 }) => {
-  const { id } = await api.post<{ id: string }>("/organisations", { name: "Webhook club" });
+  const { id } = await api.post<{ id: string }>("/organisations", {
+    name: "Webhook club",
+  });
   await page.goto(`/app/${id}/integrations`);
   const address = page.getByLabel("Address that receives the updates");
   // This server answers 405 to a POST on a page, which is not a delivery.
