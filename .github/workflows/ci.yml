@@ -14,6 +14,7 @@ permissions:
 env:
   TEST_DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
   DATABASE_URL: postgresql+psycopg://tahaqquq:tahaqquq@localhost:5432/tahaqquq
+  SECRET_KEY: only-for-tests-in-ci-0123456789abcdef
 
 jobs:
   backend-quality:
@@ -64,7 +65,7 @@ jobs:
         with: { version: "0.10.6", enable-cache: true, cache-dependency-glob: backend/uv.lock }
       - run: uv sync --locked
       - name: Only one head
-        run: test "$(uv run alembic heads | wc -l)" -le 1
+        run: test "$(uv run alembic heads | grep -c head)" -eq 1
       - run: uv run alembic upgrade head
       - run: uv run alembic check
       - run: uv run alembic downgrade base
