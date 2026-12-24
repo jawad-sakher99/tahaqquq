@@ -45,6 +45,10 @@ def _already_allocated() -> AppError:
     return AppError(409, "already_allocated", "This transfer is already confirmed. Undo that first.")
 
 
+def _personal_data_deleted() -> AppError:
+    return AppError(409, "personal_data_deleted", "The personal data of this collection was deleted.")
+
+
 def _refund_id_used() -> AppError:
     return AppError(409, "refund_id_used", "This id already belongs to another refund record.")
 
@@ -137,6 +141,10 @@ def lock_collections(
         .execution_options(populate_existing=True)
     )
     return {collection.id: collection for collection in collections}
+
+
+def _is_deleted(collections: dict[uuid.UUID, Collection]) -> bool:
+    return any(collection.personal_data_deleted_at for collection in collections.values())
 
 
 def lock_requests(
@@ -256,9 +264,9 @@ def confirm(
     if len(request_ids) != len(shares):
         raise AppError(422, "duplicate_request", "The same payment is in the list twice.")
     collections = lock_collections(session, organisation_id, request_ids)
-    if any(collection.personal_data_deleted_at for collection in collections.values()):
+    if _is_deleted(collections):
         # The transfer would bring a name back to a collection whose names were deleted for good.
-        raise AppError(409, "personal_data_deleted", "The personal data of this collection was deleted.")
+        raise _personal_data_deleted()
     transaction, remaining = _lock_transaction(session, organisation_id, transaction_id)
     if transaction.direction != "in":
         raise _not_incoming()
@@ -378,19 +386,23 @@ def record_refund(
     The form makes the id, so a second click or a repeated request returns the first record and adds nothing.
     """
     hold_permission(session, organisation_id, actor_id, Permission.REVIEW)
+    deleted = _is_deleted(lock_collections(session, organisation_id, [request_id]))
     if not lock_requests(session, organisation_id, [request_id]):
         raise not_found()
     # After the lock, so that the second of two clicks sees what the first one saved.
     known = session.get(RefundRecord, refund_id)
     if known is not None:
-        if (known.organisation_id, known.request_id, known.amount, known.note) != (
+        # Deleting personal data empties the note, so it can no longer be compared.
+        same_note = deleted or known.note == note
+        if not same_note or (known.organisation_id, known.request_id, known.amount) != (
             organisation_id,
             request_id,
             amount,
-            note,
         ):
             raise _refund_id_used()
         return known
+    if deleted and note:
+        raise _personal_data_deleted()  # the note can name the payer; without one the refund is still recorded
     allocated, refunded = _request_balance(session, organisation_id, request_id)
     if amount > allocated - refunded:
         raise AppError(409, "refund_exceeds_paid", "The refund is more than what was paid.")

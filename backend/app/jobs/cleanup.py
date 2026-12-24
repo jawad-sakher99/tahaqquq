@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 from app.core.db import get_sessionmaker
 from app.models import EmailToken, Job, RateLimit
 from app.services.demo import schedule_reset
+from app.services.retention import empty_unneeded_texts
 
 logger = logging.getLogger(__name__)
 
@@ -27,5 +28,6 @@ def clean_up() -> None:
         )
         session.execute(delete(RateLimit).where(RateLimit.window_start < func.now() - KEEP_RATE_LIMITS))
         session.execute(delete(EmailToken).where(EmailToken.expires_at < func.now()))
+        empty_unneeded_texts(session)
         schedule_reset(session)
     logger.info("clean-up done")

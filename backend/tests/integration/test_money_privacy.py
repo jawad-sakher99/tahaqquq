@@ -8,10 +8,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.db import get_sessionmaker
+from app.jobs.cleanup import clean_up
 from app.models import ApiKey, Base, Collection, PaymentRequest, Transaction, WebhookEndpoint
 from app.services import allocations, collections, imports, integration, payment_requests, retention
 from app.services.audit import verify_chain
@@ -28,6 +29,12 @@ def close(world: World, collection: Collection) -> Action:
 
 def delete(world: World, collection: Collection) -> Action:
     return lambda s: retention.delete_personal_data(s, world.id, world.owner, collection.id, collection.title)
+
+
+def exported(world: World) -> str:
+    with get_sessionmaker()() as session:
+        content = retention.export_personal_data(session, world.id, world.owner, world.collection.id)
+    return content.decode("utf-8-sig")
 
 
 def tables_with(db: Session, *words: str) -> set[str]:
@@ -243,10 +250,122 @@ def test_the_export_holds_every_text_that_the_deletion_removes(make: Factory, db
     world.paying(waiting, "13.000", sender_name="OMAR WAITINGMARK")
     run(undo(world, paid(world, first, undone, "14.000")))
     world.match()
-    with get_sessionmaker()() as session:
-        content = retention.export_personal_data(session, world.id, world.owner, world.collection.id)
-    text = content.decode("utf-8-sig")
-    assert text.count("ZAINA UNDONEMARK") == text.count("OMAR WAITINGMARK") == 1
+    content = exported(world)
+    assert content.count("ZAINA UNDONEMARK") == content.count("OMAR WAITINGMARK") == 1
+
+
+@pytest.mark.parametrize("end", ["rejected", "undone"])
+def test_a_name_goes_when_the_last_collection_stops_needing_it(make: Factory, db: Session, end: str) -> None:
+    world, neighbour = World(make), World(make)
+    request, other = world.request(), world.request(collection=make.collection(world.organisation))
+    transfer = world.transfer(
+        "30.000", f"{request.reference} {other.reference}", sender_name="ZAINA SWEEPMARK"
+    )
+    neighbour.transfer(note="Fee", sender_name="OMAR ELSEMARK")
+    world.transfer(note="Fee", sender_name="LINA UNRELATEDMARK")
+    world.match()
+    allocation = paid(world, transfer, other, "30.000") if end == "undone" else None
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    clean_up()
+    assert tables_with(db, "sweepmark") == {"transactions"}, "the other collection still needs it"
+    if allocation:
+        run(undo(world, allocation))
+        clean_up()
+        assert tables_with(db, "sweepmark") == {"transactions"}, "it is suggested again"
+    run(lambda s: allocations.reject(s, world.id, world.owner, transfer.id, {other.id}))
+    clean_up()
+    assert tables_with(db, "sweepmark") == set()
+    assert tables_with(db, "elsemark") == tables_with(db, "unrelatedmark") == {"transactions"}
+    assert_money_is_sound(world.id)
+
+
+def test_the_clean_up_sees_a_confirmation_that_is_being_saved(make: Factory, db: Session) -> None:
+    world = World(make)
+    other = world.request(collection=make.collection(world.organisation))
+    transfer = world.paying(world.request(), sender_name="ZAINA SAVEDMARK")
+    world.match()
+    # Linked to the deleted collection, but its names were not reached, as if someone else had needed it.
+    run(close(world, world.collection))
+    db.execute(
+        update(Collection)
+        .where(Collection.id == world.collection.id)
+        .values(personal_data_deleted_at=datetime.now(UTC))
+    )
+    db.execute(text("UPDATE allocations SET reversed_at = now()"))
+    db.commit()
+    person, sweep = overlap(confirm(world, transfer, (other, "15.000")), retention.empty_unneeded_texts)
+    assert (person.name, sweep.name) == ("ok", "ok")
+    assert tables_with(db, "savedmark") == {"transactions"}
+
+
+def test_a_rejection_counts_although_the_pair_was_suggested_before(make: Factory, db: Session) -> None:
+    """Matching replaced its suggestion once, so the pair has a superseded row next to the rejected one."""
+    world = World(make)
+    request = world.request()
+    transfer = world.paying(request, "14.000", sender_name="ZAINA TWICEMARK")
+    world.match()
+    run(
+        lambda s: payment_requests.update_request(
+            s,
+            organisation_id=world.id,
+            request_id=request.id,
+            changes={"amount_due": D("16.000")},
+            actor_id=world.owner,
+        )
+    )
+    world.match()
+    run(lambda s: allocations.reject(s, world.id, world.owner, transfer.id, {request.id}))
+    statuses = db.scalars(text("SELECT status FROM match_suggestions ORDER BY status")).all()
+    assert statuses == ["rejected", "superseded"]
+    assert "TWICEMARK" not in exported(world)
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    assert tables_with(db, "twicemark") == {"transactions"}
+
+
+def test_the_export_does_not_show_the_sender_of_money_that_belongs_to_someone_else(make: Factory) -> None:
+    world = World(make)
+    a, b = world.request(), world.request()
+    transfer = world.transfer("15.000", f"{a.reference} {b.reference}", sender_name="ZAINA BMARK")
+    world.match()
+    assert set(world.suggested(transfer)) == {a.id, b.id}
+    paid(world, transfer, b, "15.000")
+    [line_a] = [line for line in exported(world).splitlines() if line.startswith(a.reference)]
+    [line_b] = [line for line in exported(world).splitlines() if line.startswith(b.reference)]
+    assert ("ZAINA BMARK" in line_a, "ZAINA BMARK" in line_b) == (False, True)
+
+
+def test_a_refund_after_the_deletion_brings_no_text_back(make: Factory, db: Session) -> None:
+    world = World(make)
+    request = world.request()
+    paid(world, world.transfer(), request, "15.000")
+    before = uuid.uuid4()
+    run(refund(world, request, "1.000", before, "Cash to Omar Notemark"))
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    note = "Cash to Omar Notemark"
+    assert code_of(refund(world, request, "2.000", note=note)) == "personal_data_deleted"
+    run(refund(world, request, "2.000"))
+    run(refund(world, request, "1.000", before, note))  # the form sends its first refund once more
+    assert summary(world, request).paid == D("12.000")
+    assert code_of(refund(world, request, "1.500", before)) == "refund_id_used"
+    assert tables_with(db, "notemark") == set()
+    assert_money_is_sound(world.id)
+
+
+@pytest.mark.parametrize("refund_first", [True, False])
+def test_a_refund_at_the_same_moment_leaves_no_text_behind(
+    make: Factory, db: Session, refund_first: bool
+) -> None:
+    world = World(make)
+    request = world.request()
+    paid(world, world.transfer(), request, "15.000")
+    run(close(world, world.collection))
+    actions = [refund(world, request, "1.000", note="Omar Notemark"), delete(world, world.collection)]
+    first, second = overlap(*(actions if refund_first else reversed(actions)))
+    assert (first.name, second.name) == ("ok", "ok" if refund_first else "personal_data_deleted")
+    assert tables_with(db, "notemark") == set()
 
 
 def test_reports_and_undo_still_work_after_the_deletion(make: Factory, db: Session) -> None:
