@@ -542,7 +542,7 @@ def test_the_largest_statement_is_imported_in_time(statements: Statements, db: S
     started = time.perf_counter()
     assert counts(statements.load(csv(*lines))) == ("done", MAX_ROWS, MAX_ROWS, 0, 0)
     seconds = time.perf_counter() - started
-    assert seconds < 60, f"{seconds:.1f} s"
+    assert seconds < 20, f"{seconds:.1f} s"
 
 
 @pytest.mark.parametrize(
