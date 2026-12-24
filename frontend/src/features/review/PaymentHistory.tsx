@@ -6,7 +6,7 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { Field } from "@/components/Field";
 import { Loading } from "@/components/Loading";
 import { Notice } from "@/components/Notice";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { formatAmount, formatDate, formatDateTime, isolate } from "@/lib/format";
 import { useOrganisation } from "@/lib/organisation";
@@ -197,7 +197,12 @@ function RefundForm({ requestId, paid, onClose }: { requestId: string; paid: num
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      {record.isError && <ErrorNotice error={record.error} namespace="review" />}
+      {record.isError &&
+        (record.error instanceof ApiError && record.error.code === "personal_data_deleted" ? (
+          <Notice tone="problem">{t("refund.noteRefused")}</Notice>
+        ) : (
+          <ErrorNotice error={record.error} namespace="review" />
+        ))}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" busy={record.isPending}>
           {t("refund.submit")}

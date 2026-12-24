@@ -409,3 +409,12 @@ it("warns that a transfer may have been imported before, and changes nothing abo
   await wait(50);
   expect(screen.queryByText("You may have imported this transfer before")).not.toBeInTheDocument();
 });
+
+it("says why a collection without personal data takes no more transfers", async () => {
+  await open([transfer("a", "15.000", [suggest("M1", lina)]), next], (path) =>
+    path === "review/a/confirm" ? refusal(409, "personal_data_deleted") : undefined,
+  );
+  press("KeyC");
+  await wait(50);
+  expect(screen.getByText(/^Not done for 15\.000.*it takes no more transfers\.$/)).toBeVisible();
+});

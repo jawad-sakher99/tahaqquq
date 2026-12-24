@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { PaymentHistory } from "./PaymentHistory";
-import { fakeApi, renderInOrganisation } from "./testing";
+import { fakeApi, refusal, renderInOrganisation } from "./testing";
 
 const allocation = (id: string, amount: string, reversed_at: string | null = null) => ({
   id,
@@ -117,4 +117,25 @@ it("sends the same refund again after a lost answer, and a new one from a newly 
   expect(ids).toHaveLength(3);
   expect(ids[1]).toBe(ids[0]);
   expect(ids[2]).not.toBe(ids[0]);
+});
+
+it("asks for an empty note when the collection's personal data was deleted, and then records the refund", async () => {
+  const { sent } = fakeApi({ suggested: [], history }, (path) => {
+    if (!path.endsWith("/refunds")) return undefined;
+    const { note } = sent.at(-1)?.body as { note: string };
+    return note ? refusal(409, "personal_data_deleted") : new Response("{}", { status: 201 });
+  });
+  renderInOrganisation(<PaymentHistory requestId="request" />);
+  await wait(50);
+  click("Record a refund");
+  type(/^Amount/, "3");
+  type(/^Note/, "for Lina");
+  click("Record refund");
+  await wait(50);
+  expect(screen.getByRole("alert")).toHaveTextContent(/Empty the note, then record the refund again/);
+  type(/^Note/, "");
+  click("Record refund");
+  await wait(50);
+  expect(sent.at(-1)?.body).toMatchObject({ amount: "3.000", note: "" });
+  expect(screen.getByRole("button", { name: "Record a refund" })).toBeVisible();
 });
