@@ -47,7 +47,7 @@ Tahaqquq holds no money and no bank sign-in, so there is none to steal.
 | Stolen session | Short access token, rotating refresh token, sessions that can be revoked at once |
 | Guessing passwords, links or keys | Rate limits, 256 random bits in links and keys |
 | Webhooks into our network (SSRF) | `services/safe_http.py` checks the address that it really connects to |
-| Hostile spreadsheet | Limits on size, cells and unzipped bytes in `importing/files.py` |
+| Hostile spreadsheet | Limits on size, rows (blank ones too), cells and unzipped bytes in `importing/files.py` |
 | Formula in an export | `core/csv_export.py` `safe_cell`, text cells in `services/excel_export.py` |
 | Personal data in logs | Ids only, no error messages, route templates in place of addresses |
 | Changed audit log | A database trigger refuses changes, and a hash chain shows them |

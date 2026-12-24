@@ -23,6 +23,7 @@ _CLAIMS_PER_WINDOW = 30
 
 # "عبد الله" and "Abu Bakr" are one first name. Cutting them after the first word gives a wrong, even rude, one.
 _NAME_PREFIXES = {"عبد", "أبو", "ابو", "أم", "ام", "abd", "abdul", "abdel", "abu", "umm"}
+_ARTICLES = {"ال", "al", "el"}
 
 
 class PublicPayment(BaseModel):
@@ -43,7 +44,10 @@ class PublicPayment(BaseModel):
 
 def first_name(full_name: str) -> str:
     words = full_name.split()
-    length = 2 if words and words[0].lower() in _NAME_PREFIXES else 1
+    length = 1
+    if words and words[0].lower() in _NAME_PREFIXES:
+        # "Abd El Rahman" has the article as a word of its own.
+        length = 3 if words[1:2] and words[1].lower() in _ARTICLES else 2
     return " ".join(words[:length])
 
 
