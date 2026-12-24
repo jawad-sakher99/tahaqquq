@@ -9,7 +9,9 @@ from pathlib import Path
 from bank_sim.generate import Payer, Scenario
 from bank_sim.layouts import LAYOUTS
 
-NAME, CODE, AMOUNT = ("name", "payer_name"), ("code", "reference"), ("amount", "amount_due")
+NAME = ("name", "payer_name", "payer name")
+CODE = ("code", "reference")
+AMOUNT = ("amount", "amount_due", "amount due (jod)")
 
 
 def statement_name(layout: int) -> str:
@@ -68,7 +70,10 @@ def answers_json(scenario: Scenario, layout: int) -> bytes:
 
 
 def read_payers(path: Path) -> list[Payer]:
-    """Reads the app's payers export: a CSV with a name, a code and an amount column, in any order."""
+    """Reads the app's payers export: a CSV with a name, a code and an amount column, in any order.
+
+    With a status column, only people who have paid nothing are read: the answer key needs the whole amount to be due.
+    """
     with path.open(encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
         found = {(column or "").strip().lower(): column for column in reader.fieldnames or ()}
@@ -76,8 +81,11 @@ def read_payers(path: Path) -> list[Payer]:
         name, code, amount = columns
         if name is None or code is None or amount is None:
             raise ValueError("the payers file needs the columns name, code and amount")
+        status = found.get("status")
         payers = []
         for row in reader:
+            if status is not None and row[status] != "unpaid":
+                continue
             try:
                 due = Decimal((row[amount] or "").strip())
                 if not due.is_finite() or due != due.quantize(Decimal("0.001")):
@@ -90,5 +98,5 @@ def read_payers(path: Path) -> list[Payer]:
                 raise ValueError(f"line {reader.line_num}: the name is empty")
             payers.append(Payer(row[name].strip(), (row[code] or "").strip(), due))
     if not payers:
-        raise ValueError("the payers file has no rows")
+        raise ValueError("the payers file has nobody who still has to pay")
     return payers
