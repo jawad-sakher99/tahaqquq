@@ -375,3 +375,37 @@ it.each(["en", "ar"])("shows words and never a key name in %s", async (language)
     ).not.toMatch(/[A-Za-z]{3}/);
   }
 });
+
+it("confirms once for two taps before the page redraws, and still offers to undo it once", async () => {
+  let confirmed = false;
+  const { sent } = await open([transfer("a", "15.000", [suggest("M1", lina)]), next], (path) => {
+    if (path !== "review/a/confirm" || !confirmed) {
+      confirmed ||= path === "review/a/confirm";
+      return undefined;
+    }
+    return refusal(409, "already_allocated");
+  });
+  const twice = (name: RegExp) => {
+    const target = button(name);
+    act(() => {
+      target.click();
+      target.click();
+    });
+  };
+  twice(/^Confirm 15/);
+  await wait(50);
+  expect(screen.getByText(/^Confirmed: 15\.000/)).toBeVisible();
+  twice(/^Undo$/);
+  await wait(50);
+  expect(sent.map(({ path }) => path)).toEqual(["review/a/confirm", "allocations/allocation-1/reverse"]);
+});
+
+it("warns that a transfer may have been imported before, and changes nothing about what C confirms", async () => {
+  const { sent } = await open([transfer("a", "15.000", [suggest("M1", lina)], { may_repeat: true }), next]);
+  expect(screen.getByText("You may have imported this transfer before")).toBeVisible();
+  press("KeyC");
+  await wait(0);
+  expect(sent).toHaveLength(1);
+  await wait(50);
+  expect(screen.queryByText("You may have imported this transfer before")).not.toBeInTheDocument();
+});

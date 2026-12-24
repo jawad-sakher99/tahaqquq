@@ -57,6 +57,7 @@ export const transfer = (
     note: "Workshop TQ-7K3M9P",
     bank_reference: null,
     dismissed_at: null,
+    may_repeat: false,
     ...more,
   },
   suggestions,
