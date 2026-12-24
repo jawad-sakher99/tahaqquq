@@ -23,7 +23,17 @@ from sqlalchemy.orm import Session
 from app.core.db import get_sessionmaker
 from app.jobs import admin, cleanup, worker
 from app.jobs.queue import HANDLERS, enqueue
-from app.models import Allocation, EmailToken, Job, Organisation, RateLimit
+from app.models import (
+    Allocation,
+    ApiKey,
+    EmailToken,
+    IdempotencyKey,
+    Job,
+    Organisation,
+    RateLimit,
+    WebhookDelivery,
+    WebhookEndpoint,
+)
 from tests.factories import Factory
 
 BACKEND = Path(__file__).parents[2]
@@ -576,6 +586,56 @@ def test_the_clean_up_deletes_only_what_is_old_and_finished(db: Session, make: F
     assert sorted(db.scalars(select(Job.type))) == ["new done", "old dead", "old queued"]
     assert list(db.scalars(select(RateLimit.key))) == ["day"]
     assert list(db.scalars(select(EmailToken.token_hash))) == ["new"]
+
+
+def test_the_clean_up_deletes_old_webhook_deliveries_and_idempotency_keys(db: Session, make: Factory) -> None:
+    now = datetime.now(UTC)
+    organisation = make.organisation()
+    endpoint = WebhookEndpoint(
+        id=uuid.uuid4(), organisation_id=organisation.id, url="https://x", secret_encrypted="", events=[]
+    )
+    key = ApiKey(
+        id=uuid.uuid4(), organisation_id=organisation.id, name="Shop", prefix="1", key_hash="", scopes=[]
+    )
+    db.add_all([endpoint, key])
+    db.flush()
+
+    def delivery(event: str, status: str, days: int, next_attempt_days: int | None = None) -> WebhookDelivery:
+        return WebhookDelivery(
+            organisation_id=organisation.id,
+            endpoint_id=endpoint.id,
+            event=event,
+            payload={},
+            status=status,
+            created_at=now - timedelta(days=days),
+            next_attempt_at=now - timedelta(days=next_attempt_days)
+            if next_attempt_days is not None
+            else None,
+        )
+
+    db.add_all(
+        [
+            delivery("old delivered", "delivered", 91),
+            delivery("old failed", "failed", 91),
+            delivery("lost long ago", "pending", 91, 91),
+            delivery("old and sent again now", "pending", 91, 0),
+            delivery("recent", "delivered", 89),
+        ]
+    )
+    for name, days in (("old", 31), ("recent", 29)):
+        db.add(
+            IdempotencyKey(
+                organisation_id=organisation.id,
+                api_key_id=key.id,
+                key=name,
+                request_hash="",
+                created_at=now - timedelta(days=days),
+            )
+        )
+    db.commit()
+    cleanup.clean_up()
+    assert sorted(db.scalars(select(WebhookDelivery.event))) == ["old and sent again now", "recent"]
+    assert list(db.scalars(select(IdempotencyKey.key))) == ["recent"]
 
 
 def test_a_second_clean_up_at_the_same_time_leaves_at_once(db: Session) -> None:
