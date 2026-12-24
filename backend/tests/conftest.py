@@ -1,6 +1,7 @@
 import os
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -77,6 +78,21 @@ def make(db: Session) -> "Factory":
     from tests.factories import Factory
 
     return Factory(db)
+
+
+@pytest.fixture
+def frozen_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rate limits count per clock minute or hour. Without this, a test that crosses into the next one starts at zero."""
+    from app.services import rate_limit
+
+    now = datetime.now(UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> "Clock":
+            return cls.fromtimestamp(now.timestamp(), tz)
+
+    monkeypatch.setattr(rate_limit, "datetime", Clock)
 
 
 @pytest.fixture

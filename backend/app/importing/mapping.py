@@ -4,12 +4,13 @@ import hashlib
 import json
 import re
 import unicodedata
+from decimal import Decimal
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.importing.files import HEADER_ROWS, MAX_COLUMNS, FileProblem, Row, read_sheets
-from app.importing.values import DateFormat, detect_date_format
+from app.importing.values import DateFormat, detect_date_format, parse_amount
 
 Column = Annotated[int, Field(ge=0, lt=MAX_COLUMNS)]
 
@@ -46,10 +47,13 @@ class Mapping(BaseModel):
             raise ValueError("a column can have one meaning only")
         return self
 
-    def fits(self, rows: list[Row]) -> bool:
+    @property
+    def last_column(self) -> int:
         columns = (self.date, self.amount, self.credit, self.debit, self.sender, self.note, self.reference)
-        width = max(len(row.cells) for row in rows)
-        return self.header_row < len(rows) and all(c is None or c < width for c in columns)
+        return max(column for column in columns if column is not None)
+
+    def fits(self, rows: list[Row]) -> bool:
+        return self.header_row < len(rows) and self.last_column < max(len(row.cells) for row in rows)
 
 
 # In order of preference: a statement can have both a booking date and a value date.
@@ -98,6 +102,18 @@ def _name(header: str) -> str:
 
 _RANKS = {field: {_name(h): rank for rank, h in enumerate(names)} for field, names in _HEADERS.items()}
 
+_DEBIT_MARKS = {"dr", "d", "db", "خصم", *_RANKS["debit"]}
+_LONGEST_MARK = max(map(len, _DEBIT_MARKS)) + 5  # room for dots and spaces
+
+
+def direction_unclear(row: Row, amount: Decimal) -> bool:
+    """Whether another cell says "money out" while the amount has no minus sign."""
+    return amount > 0 and any(
+        # The first two only save time: most cells are dates, numbers and long texts.
+        len(cell) <= _LONGEST_MARK and not cell[:1].isdigit() and _name(cell) in _DEBIT_MARKS
+        for cell in row.cells
+    )
+
 
 def _named_columns(row: Row) -> dict[str, int]:
     """The best column for each field, or nothing if the row cannot be the header."""
@@ -135,6 +151,8 @@ def suggest_mapping(rows: list[Row]) -> tuple[Mapping | None, bool]:
     index, columns = header
     date_format = date_format_of(rows, index, columns["date"])
     split = "credit" in columns and "debit" in columns
+    if not split and _has_unclear_direction(rows[index + 1 :], columns["amount"]):
+        return None, True
     mapping = Mapping(
         header_row=index,
         # Only a placeholder when it is None, because the second value then says that a person must choose.
@@ -143,6 +161,16 @@ def suggest_mapping(rows: list[Row]) -> tuple[Mapping | None, bool]:
         **columns,
     )
     return mapping, date_format is None
+
+
+def _has_unclear_direction(rows: list[Row], column: int) -> bool:
+    for row in rows:
+        try:
+            if column < len(row.cells) and direction_unclear(row, parse_amount(row.cells[column])):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def date_format_of(rows: list[Row], header_row: int, column: int) -> DateFormat | None:

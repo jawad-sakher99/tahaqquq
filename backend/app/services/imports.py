@@ -233,6 +233,14 @@ def run_import(session: Session, payload: dict[str, Any]) -> None:
             )
             .values(status="running")
         )
+    # Before the import, in the order of ADR 0002: deleting the organisation locks it first and then its rows.
+    organisation = session.scalar(
+        select(Organisation.id)
+        .where(Organisation.id == organisation_id)
+        .with_for_update(read=True, key_share=True)
+    )
+    if organisation is None:
+        return
     statement = _lock_for_job(session, organisation_id, import_id)
     if statement is None or statement.status != "running":
         return  # cancelled, or this is the second run
@@ -462,11 +470,12 @@ def _insert(session: Session, statement: StatementImport, rows: list[StatementRo
             }
             for row in rows[begin : begin + _INSERT_ROWS]
         ]
+        # The rows are parameters and not part of the statement, which is then compiled only once.
         new = session.scalars(
             insert(Transaction)
-            .values(values)
             .on_conflict_do_nothing(index_elements=[Transaction.organisation_id, Transaction.fingerprint])
-            .returning(Transaction.id)
+            .returning(Transaction.id),
+            values,
         )
         imported += len(new.all())
     return imported

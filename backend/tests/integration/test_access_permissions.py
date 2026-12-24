@@ -74,6 +74,8 @@ IDS_IN_INPUT = {
     ("POST", "/collections/{collection_id}/payment-requests", "price_option_id"),
     ("GET", "/dashboard", "collection_id"),
     ("GET", "/imports", "cursor"),
+    # A new id that the form makes. One that is taken, here or elsewhere, is refused: test_money_allocations.py.
+    ("POST", "/payment-requests/{request_id}/refunds", "id"),
     ("POST", "/review/{transaction_id}/confirm", "allocations.request_id"),
     ("POST", "/review/{transaction_id}/reject", "request_ids"),
     ("GET", "/webhook-deliveries", "cursor"),

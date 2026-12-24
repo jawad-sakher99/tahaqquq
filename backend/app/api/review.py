@@ -35,6 +35,8 @@ class RejectBody(BaseModel):
 
 
 class RefundBody(BaseModel):
+    # Made by the form once, so sending it again records nothing new.
+    id: uuid.UUID
     amount: PositiveMoney
     note: Text = ""
 
@@ -95,7 +97,7 @@ def record_refund(
     request_id: uuid.UUID, body: RefundBody, member: Reviewer, session: SessionDep
 ) -> review.RefundItem:
     refund = allocations.record_refund(
-        session, member.organisation_id, member.user_id, request_id, body.amount, body.note.strip()
+        session, member.organisation_id, member.user_id, request_id, body.id, body.amount, body.note.strip()
     )
     return review.refund_item(refund, with_notes=True)
 
