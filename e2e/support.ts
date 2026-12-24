@@ -303,37 +303,46 @@ export async function settled(page: Page) {
 /** A transfer that has just appeared takes no decision for 350 ms, so that a double click cannot decide unseen. */
 export const lookAtTransfer = (page: Page) => page.waitForTimeout(400);
 
-/** What must hold on every page, in every language, theme and width. */
-export async function expectSoundPage(page: Page, language: Language) {
-  await expect(page.locator("html")).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
-  await expect(page.locator("html")).toHaveAttribute("lang", language);
-  const { texts, overflow } = await page.evaluate(() => {
+/**
+ * What must hold on every page: the direction, words instead of key names, no sideways scrolling, and no serious
+ * finding of axe. Checks go on after a failure, so one run lists every broken page.
+ */
+export async function checkPage(page: Page, name: string, language: Language) {
+  const check = expect.configure({ soft: true });
+  await check(page.locator("html"), name).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
+  await check(page.locator("html"), name).toHaveAttribute("lang", language);
+  const { texts, wide } = await page.evaluate(() => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const texts: string[] = [];
     while (walker.nextNode()) texts.push(walker.currentNode.textContent?.trim() ?? "");
     for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]"))
-      for (const name of ["aria-label", "title", "placeholder"]) texts.push(element.getAttribute(name) ?? "");
+      for (const attribute of ["aria-label", "title", "placeholder"])
+        texts.push(element.getAttribute(attribute) ?? "");
     const { scrollWidth, clientWidth } = document.documentElement;
-    return { texts, overflow: scrollWidth - clientWidth };
+    return { texts, wide: scrollWidth - clientWidth };
   });
-  expect(
-    texts.filter((text) => allKeys.has(text) || text.includes("{{")),
-    "key names on the page",
-  ).toEqual([]);
-  expect(overflow, "pixels wider than the screen").toBeLessThanOrEqual(0);
-}
-
-export async function expectAccessible(page: Page) {
+  const keys = texts.filter((text) => allKeys.has(text) || text.includes("{{"));
+  check(keys, `${name}: key names instead of words`).toEqual([]);
+  check(wide, `${name}: pixels wider than the screen`).toBeLessThanOrEqual(0);
+  // Stamps and buttons fade in, and axe would measure the colour half way.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   const { violations } = await new AxeBuilder({ page }).analyze();
   const serious = violations
     .filter(({ impact }) => impact === "serious" || impact === "critical")
-    .map(({ id, nodes }) => ({ id, where: nodes.map(({ target }) => target.join(" ")).slice(0, 5) }));
-  expect(serious).toEqual([]);
+    .map(
+      ({ id, nodes }) =>
+        `${id}: ${nodes
+          .map(({ target }) => target.join(" "))
+          .slice(0, 3)
+          .join(" | ")}`,
+    );
+  check(serious, `${name}: serious findings of axe`).toEqual([]);
 }
 
 /** Before the page opens, as if the person had chosen it on an earlier visit. */
 export const remember = (target: BrowserContext, values: { language?: Language; theme?: "light" | "dark" }) =>
   target.addInitScript((saved) => {
+    if (location.protocol !== "http:") return; // axe opens a blank page, which has no storage.
     for (const [name, value] of Object.entries(saved))
       if (!localStorage.getItem(name)) localStorage.setItem(name, value);
   }, values);
