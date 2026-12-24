@@ -72,7 +72,7 @@ Measured on 2026-12-24 with invented data.
 | Wrong automatic confirmations | 0 in 150,000 synthetic transactions ([benchmark](docs/BENCHMARK.md)) |
 | Certain payments confirmed without a person | 66,079 of 66,079 |
 | Import of a statement with 10,000 rows | 5.7 s, and 7.5 s until its 1,000 payments are confirmed |
-| The payer's page at 50 requests a second | 95% answered within 23 ms, no errors in 2,001 requests |
+| The payer's page at 50 requests a second | 95% answered within 24 ms, no errors in 2,001 requests |
 | Upgrade on Kubernetes at 30 requests a second | 3,001 of 3,001 answered |
 | A broken release | Rolled back on its own, 1,333 of 1,333 requests answered meanwhile |
 | Automated tests | 1,967 for the server, 256 for the web app and 50 in a real browser |
