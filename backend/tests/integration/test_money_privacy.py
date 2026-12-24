@@ -336,6 +336,27 @@ def test_the_export_does_not_show_the_sender_of_money_that_belongs_to_someone_el
     assert ("ZAINA BMARK" in line_a, "ZAINA BMARK" in line_b) == (False, True)
 
 
+def test_money_that_was_undone_and_given_to_someone_else_is_not_the_first_payers_data(
+    make: Factory, db: Session
+) -> None:
+    world = World(make)
+    other = make.collection(world.organisation, title="Trip")
+    wrong, right = world.request(), world.request(collection=other)
+    transfer = world.transfer(sender_name="ZAINA RIGHTMARK")
+    run(undo(world, paid(world, transfer, wrong, "15.000")))
+    assert "RIGHTMARK" in exported(world), "nobody else has the money yet"
+    paid(world, transfer, right, "15.000")
+    assert "RIGHTMARK" not in exported(world)
+    run(close(world, world.collection))
+    run(delete(world, world.collection))
+    clean_up()
+    assert tables_with(db, "rightmark") == {"transactions"}
+    run(close(world, other))
+    run(delete(world, other))
+    assert tables_with(db, "rightmark") == set()
+    assert_money_is_sound(world.id)
+
+
 def test_a_refund_after_the_deletion_brings_no_text_back(make: Factory, db: Session) -> None:
     world = World(make)
     request = world.request()

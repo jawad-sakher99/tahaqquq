@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import Select, Subquery, exists, func, or_, select, union, update
+from sqlalchemy import ColumnElement, Select, Subquery, exists, func, or_, select, union, update
 from sqlalchemy.orm import Session, aliased
 
 from app.core.csv_export import write_csv
@@ -38,13 +38,23 @@ _HEADERS = (
 def _linked_transfers(request_ids: Select[uuid.UUID]) -> Subquery:
     """(transaction_id, request_id): transfers that are or were confirmed for these requests, or suggested for them.
 
-    Two kinds of suggestions say nothing about these payers: a pair that a person rejected, also when an older row of
-    the pair was only replaced, and a replaced suggestion for money that another request got.
+    Left out, because they say nothing about these payers: a suggestion for a pair that a person rejected, also when an
+    older row of the pair was only replaced, and an undone confirmation or replaced suggestion for money that another
+    request has now.
     """
     rejected, elsewhere = aliased(MatchSuggestion), aliased(Allocation)
+
+    def money_is_elsewhere(link: type[Allocation | MatchSuggestion]) -> ColumnElement[bool]:
+        return exists().where(
+            elsewhere.transaction_id == link.transaction_id,
+            elsewhere.request_id != link.request_id,
+            elsewhere.reversed_at.is_(None),
+        )
+
     return union(
         select(Allocation.transaction_id, Allocation.request_id).where(
-            Allocation.request_id.in_(request_ids)
+            Allocation.request_id.in_(request_ids),
+            or_(Allocation.reversed_at.is_(None), ~money_is_elsewhere(Allocation)),
         ),
         select(MatchSuggestion.transaction_id, MatchSuggestion.request_id).where(
             MatchSuggestion.request_id.in_(request_ids),
@@ -53,14 +63,7 @@ def _linked_transfers(request_ids: Select[uuid.UUID]) -> Subquery:
                 rejected.request_id == MatchSuggestion.request_id,
                 rejected.status == "rejected",
             ),
-            or_(
-                MatchSuggestion.status != "superseded",
-                ~exists().where(
-                    elsewhere.transaction_id == MatchSuggestion.transaction_id,
-                    elsewhere.request_id != MatchSuggestion.request_id,
-                    elsewhere.reversed_at.is_(None),
-                ),
-            ),
+            or_(MatchSuggestion.status != "superseded", ~money_is_elsewhere(MatchSuggestion)),
         ),
     ).subquery("linked")
 
