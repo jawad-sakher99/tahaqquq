@@ -18,7 +18,7 @@ from app.importing.files import (
     MAX_CELL,
     MAX_FILE_BYTES,
     MAX_ROWS,
-    MAX_SHEET_ROWS,
+    MAX_RAW_ROWS,
     NO_VALUE,
     FileProblem,
     Row,
@@ -260,8 +260,29 @@ def test_a_million_empty_rows_do_not_hold_up_the_server() -> None:
     assert time.perf_counter() - started < 5
 
 
+def _with_blank_sheets(sheets: int, rows: int) -> bytes:
+    """A statement of two rows, and more visible sheets that hold only blank rows."""
+
+    def add(book: Workbook) -> None:
+        for _ in range(sheets):
+            book.create_sheet()
+
+    blank = "".join(f'<row r="{n}"/>' for n in range(1, rows + 1))
+    xml = f"<worksheet {MAIN}><sheetData>{blank}</sheetData></worksheet>".encode()
+    parts = {f"xl__worksheets__sheet{n}_dot_xml": xml for n in range(2, sheets + 2)}
+    return with_parts(workbook(["Date", "Amount"], ["1/10/2026", 5], prepare=add), **parts)
+
+
+def test_blank_rows_count_for_all_sheets_together() -> None:
+    assert problem(_with_blank_sheets(3, MAX_RAW_ROWS // 3)) == "too_many_rows"
+
+
+def test_a_workbook_with_a_few_sheets_is_still_read() -> None:
+    assert cells(_with_blank_sheets(3, 1000)) == [["Date", "Amount"], ["1/10/2026", "5"]]
+
+
 def test_empty_rows_do_not_fill_the_memory() -> None:
-    content = _mostly_empty(MAX_SHEET_ROWS)
+    content = _mostly_empty(MAX_RAW_ROWS)
     tracemalloc.start()
     try:
         assert cells(content) == [["7"]]

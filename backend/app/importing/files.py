@@ -28,8 +28,8 @@ if not DEFUSEDXML:
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 20_000
-# Blank rows of a sheet count here only. Reading a million of them would hold a processor for seconds.
-MAX_SHEET_ROWS = 100_000
+# All rows of all sheets together, also the blank ones. Reading a million of them would hold a processor for seconds.
+MAX_RAW_ROWS = 100_000
 # The header is one of the first rows; what stands above it does not count as data.
 HEADER_ROWS = 30
 MAX_COLUMNS = 64
@@ -213,6 +213,7 @@ class _CountedZip(zipfile.ZipFile):
         super().__init__(io.BytesIO(content))
         self.bytes_left = min(_MAX_UNZIPPED, len(content) * _MAX_RATIO)
         self.tags_left = _MAX_TAGS
+        self.rows_left = MAX_RAW_ROWS
         self.opens_left = _MAX_ENTRIES
 
     def open(self, *args: Any, **kwargs: Any) -> IO[bytes]:
@@ -226,12 +227,8 @@ class _SheetParser(WorkSheetParser):
     """Reads only the rows. The rest of a sheet (headers, links, rules) is untrusted input we do not need."""
 
     def parse(self) -> Generator[Any]:
-        count = 0
         for _, element in iterparse(self.source, forbid_dtd=True):
             if element.tag == ROW_TAG:
-                count += 1
-                if count > MAX_SHEET_ROWS:
-                    raise too_many_rows()
                 row = self.parse_row(element)
                 element.clear()
                 yield row
@@ -273,7 +270,7 @@ def _read_xlsx(content: bytes) -> list[list[Row]]:
                     timedelta_formats=durations,
                 )
                 lines = []
-                for line, values in _xlsx_lines(parser):
+                for line, values in _xlsx_lines(parser, archive):
                     text_left -= sum(map(len, values))
                     if text_left < 0:
                         raise too_large()
@@ -326,9 +323,12 @@ def _date_styles(archive: zipfile.ZipFile) -> tuple[set[int], set[int]]:
     )
 
 
-def _xlsx_lines(parser: _SheetParser) -> Iterator[tuple[int, list[str]]]:
+def _xlsx_lines(parser: _SheetParser, archive: _CountedZip) -> Iterator[tuple[int, list[str]]]:
     last_line = 0
     for line, cells in parser.parse():
+        archive.rows_left -= 1
+        if archive.rows_left < 0:
+            raise too_many_rows()
         if line <= last_line:
             raise FileProblem("unreadable_file", "The rows are not in order.")
         last_line = line
