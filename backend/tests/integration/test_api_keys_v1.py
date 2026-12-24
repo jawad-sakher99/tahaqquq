@@ -332,7 +332,7 @@ def test_a_used_key_with_another_collection_is_refused(shop: Integration, make: 
 
 def test_a_failed_call_does_not_use_up_its_key(shop: Integration, db: Session) -> None:
     assert shop.create(amount_due=None).status_code == 422
-    assert shop.create(price_option_id=str(uuid.uuid4())).status_code == 422
+    assert shop.create(price_option_id=str(uuid.uuid4())).status_code == 404
     assert count(db, IdempotencyKey) == 0
     assert shop.create().status_code == 201
 
